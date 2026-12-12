@@ -1,0 +1,17 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"19px","primaryColor":"#e0f2ed","primaryTextColor":"#103d36","primaryBorderColor":"#19705c","lineColor":"#255f52","secondaryColor":"#dbfa99","tertiaryColor":"#f4f8f6","actorBkg":"#dbfa99","actorBorder":"#19705c","actorTextColor":"#103d36"},"flowchart":{"htmlLabels":false,"rankSpacing":36,"nodeSpacing":26}}}%%
+flowchart TB
+subgraph first [1 · Serve]
+direction LR
+U[Web] --> F[CloudFront] --> S[Private S3 assets]
+U & N[Native] --> A[WAF + ALB] --> B[ECS BFF + AI] --> C[ECS Core]
+C --> P[(RDS)]
+end
+subgraph second [2 · Stream]
+direction LR
+Q[RDS WAL] --> D[Debezium] --> K[Amazon MSK] --> W[ECS worker]
+W --> T[(Atlas)]
+W --> R[ElastiCache]
+end
+first ~~~ second
+class B,C,W focus
+classDef focus fill:#d2f77b,stroke:#24634c,stroke-width:2px

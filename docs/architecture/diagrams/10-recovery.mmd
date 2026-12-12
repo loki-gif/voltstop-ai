@@ -1,0 +1,23 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"19px","primaryColor":"#e0f2ed","primaryTextColor":"#103d36","primaryBorderColor":"#19705c","lineColor":"#255f52","secondaryColor":"#dbfa99","tertiaryColor":"#f4f8f6","actorBkg":"#dbfa99","actorBorder":"#19705c","actorTextColor":"#103d36"},"flowchart":{"htmlLabels":false,"rankSpacing":36,"nodeSpacing":26}}}%%
+sequenceDiagram
+    participant C as Core
+    participant K as Outbox → Kafka
+    participant A as Adapter
+    participant E as Utility ERP
+    C->>K: Finalize bill once
+    K->>A: Store pending key
+    A->>E: Submit settlement
+    E--xA: Receipt lost
+    A->>A: Hold unknown outcome
+    A->>E: Query key after recovery
+    alt Matching receipt
+        E-->>A: Existing reference
+    else Confirmed absent and safe
+        A->>E: Replay same key
+        E-->>A: Receipt
+    else Uncertain
+        A->>A: Manual reconciliation
+    end
+    opt Verified receipt
+        A-->>C: Settlement acknowledged
+    end

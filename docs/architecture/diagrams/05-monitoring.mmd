@@ -1,0 +1,15 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"19px","primaryColor":"#e0f2ed","primaryTextColor":"#103d36","primaryBorderColor":"#19705c","lineColor":"#255f52","secondaryColor":"#dbfa99","tertiaryColor":"#f4f8f6","actorBkg":"#dbfa99","actorBorder":"#19705c","actorTextColor":"#103d36"},"flowchart":{"htmlLabels":false,"rankSpacing":36,"nodeSpacing":26}}}%%
+flowchart TB
+subgraph first [1 · Observe]
+direction LR
+A[Both BFFs] & C[Core] & W[Worker] -->|scrape| P[Prometheus]
+P --> G[Grafana]
+P -->|rule fires| M[Alertmanager]
+end
+subgraph second [2 · Notify]
+direction LR
+Z[Alertmanager] -->|fire + resolve| H[Core webhook] --> R[Redis history] --> O[Operator via BFF]
+end
+first ~~~ second
+class P,M focus
+classDef focus fill:#d2f77b,stroke:#24634c,stroke-width:2px

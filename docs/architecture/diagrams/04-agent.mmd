@@ -1,0 +1,18 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"19px","primaryColor":"#e0f2ed","primaryTextColor":"#103d36","primaryBorderColor":"#19705c","lineColor":"#255f52","secondaryColor":"#dbfa99","tertiaryColor":"#f4f8f6","actorBkg":"#dbfa99","actorBorder":"#19705c","actorTextColor":"#103d36"},"flowchart":{"htmlLabels":false,"rankSpacing":36,"nodeSpacing":26}}}%%
+flowchart TB
+subgraph first [1 · Interpret]
+direction LR
+U[Ask Volt] --> A[BFF Copilot]
+A --> L[Groq tools]
+A --> F[Offline rules]
+L & F --> V[Validate arguments] --> C[Core estimates]
+end
+subgraph second [2 · Authorize]
+direction LR
+P[Core proposal] --> H{User confirms?}
+H -->|Yes| R[Recheck + commit]
+H -->|No| X[No write]
+end
+first ~~~ second
+class H focus
+classDef focus fill:#d2f77b,stroke:#24634c,stroke-width:2px

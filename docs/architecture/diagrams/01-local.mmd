@@ -1,0 +1,19 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"19px","primaryColor":"#e0f2ed","primaryTextColor":"#103d36","primaryBorderColor":"#19705c","lineColor":"#255f52","secondaryColor":"#dbfa99","tertiaryColor":"#f4f8f6","actorBkg":"#dbfa99","actorBorder":"#19705c","actorTextColor":"#103d36"},"flowchart":{"htmlLabels":false,"rankSpacing":36,"nodeSpacing":26}}}%%
+flowchart TB
+subgraph first [1 · Client requests]
+direction LR
+A[Web shell + MFEs] --> B[FastAPI BFF]
+N[Expo] --> M[Mobile BFF]
+B & M --> C[Core + planner]
+C --> P[(PostgreSQL)]
+B & M --> R[Redis]
+end
+subgraph second [2 · Change propagation]
+direction LR
+Q[SQL WAL] --> D[Debezium] --> K[Redpanda] --> W[Worker]
+W --> T[(MongoDB)]
+W --> Z[Redis pub/sub]
+end
+first ~~~ second
+class C,P focus
+classDef focus fill:#d2f77b,stroke:#24634c,stroke-width:2px

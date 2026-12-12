@@ -312,6 +312,8 @@ Emit structured logs with request, operation, duration, status and correlation I
 
 ## Deployment design only
 
+Use the [Phase 9 deployment review](docs/architecture/DEPLOYMENT_STRATEGY.md) for the authoritative migration map, theoretical sizing and fenced recovery runbook. This earlier outline is a summary.
+
 ```mermaid
 flowchart LR
   Edge[CDN and regional routing] --> A[Region A multi-zone BFF and core]
@@ -326,6 +328,8 @@ flowchart LR
 Serve versioned web builds from CDN. Keep one write region per site with synchronous zonal SQL failover, cross-region asynchronous replication, replicated MongoDB and regional three-node broker clusters. Rebuild Redis. Scale stateless APIs from two replicas on sustained CPU above 65% or p95 above 300 ms. Scale consumers by lag up to partition count. Example planning load of 1,000 drivers refreshing every 10 seconds gives 100 reads/s before cache. Test 5× bursts, bound SQL pools, rate-limit AI, coalesce refreshes and shed analytics first. Fence old writer before promotion, inspect lag, reconcile uncertain bookings, restore CDC from verified offsets or resnapshot, warm cache and redirect clients. Keep writes paused if fencing fails. Target recovery within 15 minutes and under one minute of lost writes, subject to measured lag. Test backups and controlled failback.
 
 ## On-premises Java integration design only
+
+The [Phase 9 SOAP design](docs/architecture/LEGACY_INTEGRATION.md) expands the simplified outbox arrow below into Debezium, Kafka and a durable adapter inbox. Authentication and inquiry capabilities require utility agreement.
 
 ```mermaid
 flowchart LR

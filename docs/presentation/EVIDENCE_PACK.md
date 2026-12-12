@@ -1,0 +1,65 @@
+# VoltStop AI · Presenter evidence
+
+**The product question** — Can a driver finish lunch before the car is ready? Python checks both walks, preparation, dining and a safety buffer against the charging window. Equality fits. A delay changes advice and leaves the decision with the driver.
+
+[Demo script](DEMO_SEQUENCE.md) · [Full verification record](../../SCORING_MATRIX.md) · [Security detail](../../SECURITY.md)
+
+## Phase 9 spot checks · December 12, 2026
+
+Local Windows and Docker Desktop, application revision bdb4d06. The shell returned HTTP 200. All 12 containers reported healthy, seven Prometheus targets were up and the authenticated charger catalog returned MISS then HIT. PostgreSQL showed 96 reservations and 59 visits. The active voltstop_slot had confirmed flush LSN 0/1FDDF00. Debezium connector and task were RUNNING. Group voltstop-audit-v1 was Stable with one member and zero total lag. MongoDB counts were 981 events, 2,759 telemetry documents and 120 tool runs. These are cumulative demo records, not unique drivers or capacity measurements. Reproduce with the script below the [walkthrough](DEMO_SEQUENCE.md). A demo login creates an expiring session.
+
+## Last full application verification · Phase 8
+
+Evidence from the local run checkpointed as **bdb4d06d9eac98b2bd44a37c8c8dba63d0e0c704**. Phase 9 did not repeat destructive scenarios, inference, builds or the full suite.
+
+| Claim | What to show |
+|---|---|
+| Backend reliability | [Phase 8 results](../../SCORING_MATRIX.md#phase-8-evidence) — 52 regressions + 6 monitoring tests = 58 passed in 69.70 s. After fixing an occupied fixture, simultaneous booking returned one 201 and one 409. |
+| Shared UI and independent delivery | Four Vite builds, TypeScript, lint, two source UI tests and Chrome booking/order flow passed. [Shell](../../apps/shell/main.tsx) checks frame origin and source. Planner, Driver and Café serve independently on 5174–5176. [Expo](../../apps/mobile/index.tsx) imports the same screens directly. Planner bundle warning above 500 kB. |
+| Storage and real-time path | [SQL claims](../../backend/001.sql) and [visit state](../../backend/003.sql) anchor commands. [Worker](../../backend/worker.py) consumes WAL-derived table changes and separately produced simulator samples. MongoDB holds events, telemetry and agent traces. Redis invalidates catalog data and relays changes to authenticated BFF sockets. |
+| Genuine CDC | Direct tariff regression matched voltstop.public.chargers:0:63 at LSN 32934936 to the socket. A60 fault was voltstop.public.visit_events:0:808 with matching domain UUID across Core and worker logs. The numbers identify different events. |
+| Agent | [Captured live run](../alert-evidence.json) at 15:36:44 UTC recorded mode llm, requirements and itinerary tools, target 80. [Copilot](../../backend/copilot.py) validates tools and scopes traces. Booking and simulated meal have separate reviews. Show the confirmation buttons. Offline rules are labelled deterministic. |
+| Operations | Seven targets up and all four application readiness series at 1. [Grafana checks](../dashboard-evidence.json) found finite samples on 16 executive and 16 technical panels over 15 minutes. Six alert rules validated. Worker outage and charger fault injected. |
+| Resources | One sample across 12 containers: 1,781.17 MiB (1.74 GiB of 7.455 GiB), summed CPU 25.09%. Monitoring accounted for 205.76 MiB. No production load test. |
+
+### A60 alert lifecycle · UTC
+
+[Machine-readable timestamps](../alert-evidence.json) · [Verification driver](../../monitoring/verify.mjs)
+
+| Time | Recorded observation |
+|---|---|
+| 15:36:50.370 | Operator fault submitted after zero baseline |
+| 15:36:54.913 | Fault gauge and event count reached one, socket observed change |
+| 15:37:07.017 / .021 | Prometheus firing, Alertmanager active |
+| 15:37:07.185 | Internal webhook received firing |
+| 15:37:11.715 | After reset, gauge zero and both alert lists clear |
+| 15:37:12.183 | Webhook received resolved |
+
+### Historical evidence and limits
+
+* Phase 3 standalone browser navigation and a user-reported Expo Go launch on one physical device. OS unspecified. Phases 4–5 exported 4.3 MB Hermes bundles for Android (40e2ee984ed2257336d10435e862ca79) and iOS (6e38939a81011f0dd947ce42fbaa4be9). Phase 6 repeated both exports. No full physical journey on both platforms was recorded. The narrow browser screenshot is browser evidence only.
+* Phase 6.1 tested Groq requests and parameter preservation. See [recorded runs](../../SCORING_MATRIX.md#phase-61-verification). Distinguish historical traces from whatever mode is available on stage.
+* Phases 7–8 demonstrated local enforcement. Python dependency remediation, zero Semgrep and pip-audit findings, clean Gitleaks checks, one low Bandit test-marker finding. Trivy backend image gate blocked on 47 high rows across 11 Debian CVEs, zero critical. Five medium JavaScript advisories remain, plus two low Dockerfile findings. Monitoring images outside the backend image gate. Hosted Actions execution pending. Do not claim production clearance.
+
+## Screenshot selection
+
+[Planner desktop](../planner-desktop.png) · [Narrow browser](../planner-mobile.png) · [Live visit](../live-visit.png) · [Departure summary](../visit-summary.png) · [Executive overview](../volt-overview.png) · [Technical dashboard](../volt-technical.png)
+
+## Diagram inventory
+
+Use the PNG on a white slide for reliable text rendering. Use the SVG for compatible viewers. Put the portrait sequence beside the lost-receipt explanation. The first five views show selected implemented paths. Dashed client edges indicate shared imports. Repeated service names connect the two rows of a diagram. The remaining views illustrate [AWS planning](../architecture/DEPLOYMENT_STRATEGY.md) and [ERP design](../architecture/LEGACY_INTEGRATION.md).
+
+| # | Slide subject | Scope | Files |
+|---|---|---|---|
+| 1 | Local requests and change propagation | Local | [PNG](../architecture/diagrams/01-local.png) · [SVG](../architecture/diagrams/01-local.svg) · [Mermaid](../architecture/diagrams/01-local.mmd) |
+| 2 | Web iframe composition and Expo imports | Local | [PNG](../architecture/diagrams/02-clients.png) · [SVG](../architecture/diagrams/02-clients.svg) · [Mermaid](../architecture/diagrams/02-clients.mmd) |
+| 3 | WAL capture versus simulator telemetry | Local | [PNG](../architecture/diagrams/03-cdc.png) · [SVG](../architecture/diagrams/03-cdc.svg) · [Mermaid](../architecture/diagrams/03-cdc.mmd) |
+| 4 | Copilot and the confirmation boundary | Local | [PNG](../architecture/diagrams/04-agent.png) · [SVG](../architecture/diagrams/04-agent.svg) · [Mermaid](../architecture/diagrams/04-agent.mmd) |
+| 5 | Metrics, alert routing and operator view | Local | [PNG](../architecture/diagrams/05-monitoring.png) · [SVG](../architecture/diagrams/05-monitoring.svg) · [Mermaid](../architecture/diagrams/05-monitoring.mmd) |
+| 6 | AWS request and stream paths | Proposed | [PNG](../architecture/diagrams/06-aws.png) · [SVG](../architecture/diagrams/06-aws.svg) · [Mermaid](../architecture/diagrams/06-aws.mmd) |
+| 7 | Holiday traffic and limits | Proposed | [PNG](../architecture/diagrams/07-peak.png) · [SVG](../architecture/diagrams/07-peak.svg) · [Mermaid](../architecture/diagrams/07-peak.mmd) |
+| 8 | Regional promotion and fencing | Proposed | [PNG](../architecture/diagrams/08-dr.png) · [SVG](../architecture/diagrams/08-dr.svg) · [Mermaid](../architecture/diagrams/08-dr.mmd) |
+| 9 | Fleet billing outbox and adapter | Proposed | [PNG](../architecture/diagrams/09-erp.png) · [SVG](../architecture/diagrams/09-erp.svg) · [Mermaid](../architecture/diagrams/09-erp.mmd) |
+| 10 | Lost receipt and reconciliation | Proposed | [PNG](../architecture/diagrams/10-recovery.png) · [SVG](../architecture/diagrams/10-recovery.svg) · [Mermaid](../architecture/diagrams/10-recovery.mmd) |
+
+Rendered from Mermaid 11.12.2 using Chrome at twice the SVG viewBox dimensions. Keep the source with the exports when revising slides.

@@ -1,6 +1,23 @@
 # Judging checklist
 
-Ten criteria worth 10 points each. Phases 2–8 provide evidence below. Theoretical criteria require reviewed designs. No score is claimed.
+Ten criteria worth 10 points each. The table summarizes the supplied rubric. Detailed historical results and original acceptance goals follow it. No score is claimed.
+
+## Phase 9 submission review
+
+[Evidence and exported diagrams](docs/presentation/EVIDENCE_PACK.md) · [Timed demonstration and commands](docs/presentation/DEMO_SEQUENCE.md). Application frozen at bdb4d06. December 12 spot checks confirmed the shell, 12 healthy services, 7 scrape targets, database counts, cache and streaming health. The full application results below are historical.
+
+| # · Requirement | Implementation or proposed design | Evidence | Show the judge | Verification and limit |
+|---|---|---|---|---|
+| 1 · Shared Web, Android, iOS | React Native, Expo, TypeScript | [Native imports](apps/mobile/index.tsx), Phase 3–6 exports | Open the planner on web and phone | Both platform bundles built. One user-reported Expo Go launch, device OS unspecified. Full two-device flow pending. |
+| 2 · Micro frontends and dedicated BFF | Three independently served Vite apps with a runtime iframe shell, FastAPI BFF | [Shell](apps/shell/main.tsx), four production builds | Open 5174–5176 separately and switch in 5173 | Composition verified locally. Trusted development origins only. |
+| 3 · Structured BFF APIs | Versioned REST, OpenAPI, authenticated socket | [BFF](backend/bff.py), Phase 8 race 201/409 | Show /docs on port 8000 and confirm one reviewed proposal | Local integration passed. Demo identities only. |
+| 4 · Working cache | Redis catalog, 15 s TTL, CDC generation | Phase 2 direct tariff change, Phase 9 MISS then HIT | Run the two charger reads | Verified on catalog. Writes still require Core validation. |
+| 5 · SQL and NoSQL | PostgreSQL claims and visits, MongoDB events, telemetry and traces | [Schema](backend/003.sql), Phase 9 row and document counts | Compare reservation and telemetry counts | Real local stores. No financial settlement. |
+| 6 · Streaming, real-time push and CDC | Logical WAL, Debezium, Redpanda, worker, Redis and WebSocket | [Worker](backend/worker.py), LSN 32934936 and socket match | Show connector, group lag and live visit refresh | Verified. Single broker, simulator ticks separate from CDC. |
+| 7 · Automated review and cybersecurity | Actions, lint, types, Gitleaks, Bandit, Semgrep, pip-audit, npm audit, Trivy | [Findings](SECURITY.md), Phase 7–8 scans | Show dependency remediation and failing image gate | Local enforcement verified. Hosted run pending. 47 high rows across 11 Debian CVEs and five medium JS advisories unresolved. |
+| 8 · Logs, analytics, monitoring, debugging and alerts | JSON logs, Prometheus, Grafana, Alertmanager, internal receiver | [Alert timeline](docs/alert-evidence.json), [32 panel checks](docs/dashboard-evidence.json) | Trigger fault, inspect incident and reset | Firing and recovery verified. Four other rules syntax-checked only. |
+| 9 · Deployment, autoscaling, peak load and multi-region HA | [AWS capacity and DR design](docs/architecture/DEPLOYMENT_STRATEGY.md) | Diagrams 6–8, pool arithmetic, promotion checklist | Trace 5× traffic, cold cache and loss of primary | Theoretical review complete. No benchmark, deployment or measured recovery guarantee. |
+| 10 · Secure on-premises Java/API integration | [Fleet settlement design](docs/architecture/LEGACY_INTEGRATION.md) | Diagrams 9–10, example JSON/XML, decision table | Lose the SOAP reply after commit and reconcile by key | Theoretical review complete. No utility connection or agreed WSDL. |
 
 ## Phase 8 evidence
 

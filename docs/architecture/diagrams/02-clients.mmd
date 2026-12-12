@@ -1,0 +1,11 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"19px","primaryColor":"#e0f2ed","primaryTextColor":"#103d36","primaryBorderColor":"#19705c","lineColor":"#255f52","secondaryColor":"#dbfa99","tertiaryColor":"#f4f8f6","actorBkg":"#dbfa99","actorBorder":"#19705c","actorTextColor":"#103d36"},"flowchart":{"htmlLabels":false,"rankSpacing":36,"nodeSpacing":26}}}%%
+flowchart LR
+S[Shell 5173 · iframe] --> P[Planner 5174]
+S --> D[Driver 5175]
+S --> F[Café 5176]
+U[Shared TS features] -.-> P & D & F & N[Expo native]
+P & D & F --> B[Web BFF]
+N --> M[LAN BFF]
+B & M --> C[Private Core]
+class B,M focus
+classDef focus fill:#d2f77b,stroke:#24634c,stroke-width:2px

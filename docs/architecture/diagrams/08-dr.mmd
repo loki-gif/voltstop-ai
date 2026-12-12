@@ -1,0 +1,13 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"19px","primaryColor":"#e0f2ed","primaryTextColor":"#103d36","primaryBorderColor":"#19705c","lineColor":"#255f52","secondaryColor":"#dbfa99","tertiaryColor":"#f4f8f6","actorBkg":"#dbfa99","actorBorder":"#19705c","actorTextColor":"#103d36"},"flowchart":{"htmlLabels":false,"rankSpacing":36,"nodeSpacing":26}}}%%
+flowchart LR
+A[Primary writer] -->|async| B[Standby SQL]
+K[Primary MSK] -->|replicate| S[DR MSK]
+H[Health failure] --> F{Writer fenced?}
+F -->|No| X[Hold writes]
+F -->|Yes| P[Promote standby]
+B --> P
+S --> R[Reconcile + replay]
+P --> R
+R --> D[Enable DR routing]
+class F,D focus
+classDef focus fill:#d2f77b,stroke:#24634c,stroke-width:2px

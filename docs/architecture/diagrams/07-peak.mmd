@@ -1,0 +1,13 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"19px","primaryColor":"#e0f2ed","primaryTextColor":"#103d36","primaryBorderColor":"#19705c","lineColor":"#255f52","secondaryColor":"#dbfa99","tertiaryColor":"#f4f8f6","actorBkg":"#dbfa99","actorBorder":"#19705c","actorTextColor":"#103d36"},"flowchart":{"htmlLabels":false,"rankSpacing":36,"nodeSpacing":26}}}%%
+flowchart LR
+A[Holiday forecast] --> B[Pre-scale BFF]
+L[Live traffic] --> G{Within quota?}
+G -->|Yes| B
+G -->|No| X[429 + retry]
+B --> R[Redis reads]
+B --> C[Scale Core]
+C --> P[Bounded SQL pool]
+K[Kafka lag] --> W[Add consumers]
+W --> M[Partition limit]
+class G,P,M focus
+classDef focus fill:#d2f77b,stroke:#24634c,stroke-width:2px
