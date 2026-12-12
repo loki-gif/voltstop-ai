@@ -11,8 +11,10 @@ from fastapi import FastAPI, HTTPException, Request, Header
 from fastapi.responses import JSONResponse
 from planner import Journey, Login, Selection, Confirm
 from visits import Command
+from copilot import router as copilot_router
 
 app = FastAPI(title="VoltStop Smart Stop Planner")
+app.include_router(copilot_router)
 cache = redis.Redis(host="redis", socket_connect_timeout=0.4, socket_timeout=0.4)
 client = httpx.Client(base_url="http://core:8000", timeout=10)
 prefix = "/api/v1"

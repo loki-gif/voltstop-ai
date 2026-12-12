@@ -170,6 +170,37 @@ export type VisitCommand = {
   takeaway?: boolean;
   total_paise?: number;
 };
+export type AssistantTrace = {
+  _id: string;
+  mode: "llm" | "deterministic";
+  model: string;
+  provider: string;
+  correlation_id: string;
+  confirmation: string;
+  error: string | null;
+  tools: {
+    tool: string;
+    duration_ms: number;
+    status: string;
+    summary?: Record<string, unknown>;
+  }[];
+};
+export type Reply = {
+  trace: AssistantTrace;
+  answer: string;
+  journey: Journey;
+  preview: Preview | null;
+  visit: Visit | null;
+  menu: MenuItem[];
+  proposal: {
+    kind: "booking" | "order" | "takeaway";
+    expires: string;
+    items?: (MenuItem & { qty: number })[];
+    total?: number;
+    takeaway?: boolean;
+    margin?: number;
+  } | null;
+};
 export function api(base: string, token = "") {
   async function send<T>(
     path: string,
@@ -177,7 +208,10 @@ export function api(base: string, token = "") {
     key?: string,
   ): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = setTimeout(
+      () => controller.abort(),
+      path.startsWith("/assistant/") ? 40000 : 15000,
+    );
     try {
       const res = await fetch(base + "/api/v1" + path, {
         method: data ? "POST" : "GET",
@@ -215,6 +249,18 @@ export function api(base: string, token = "") {
     }
   }
   return {
+    assistantStatus: () =>
+      send<{ enabled: boolean; model: string; provider: string }>(
+        "/assistant/status",
+      ),
+    ask: (message: string, journey: Journey, visit_id?: string) =>
+      send<Reply>("/assistant/messages", { message, journey, visit_id }),
+    trace: (id: string) => send<AssistantTrace>("/assistant/traces/" + id),
+    decide: (id: string, confirmed: boolean) =>
+      send<{ status: string; visit?: string }>(
+        "/assistant/traces/" + id + "/decision",
+        { confirmed },
+      ),
     login: (identity: User) => send<Session>("/demo/sessions", { identity }),
     catalog: () => send<Charger[]>("/chargers"),
     visits: () => send<Feed>("/visits"),

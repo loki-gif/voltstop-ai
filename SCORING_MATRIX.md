@@ -1,6 +1,60 @@
 # Judging checklist
 
-Ten criteria worth 10 points each. Phases 2–5 provide evidence below. Theoretical criteria require reviewed designs. No score is claimed.
+Ten criteria worth 10 points each. Phases 2–6 provide evidence below. Theoretical criteria require reviewed designs. No score is claimed.
+
+## Phase 6.1 verification
+
+December 12, 2026 · Windows, Docker Desktop, Groq GPT-OSS 20B. The initial Phase 6 evidence below records the earlier keyless run. The [reliability suite](backend/test_reliability.py) covers battery roles, ambiguous values, saved inputs, HTTP failures, bounded retries, repeated requirements and recovery using provider doubles. It does not contact Groq.
+
+The initial live reservation attempt repeated requirements until the eight-call cap. The BFF now withdraws requirements after one call, validates the entire batch and returns the actual battery values to the model. Planning cards show both percentages. Original provider failures were aggregated under provider_error with no HTTP detail. Earlier rate limiting cannot be proven retrospectively.
+
+TypeScript, ESLint, 2 Vitest tests and all four Vite builds passed. The planner chunk exceeded 500 kB. The final CDC regression matched A60 event voltstop.public.chargers:0:41 at LSN 30363752 to the socket refresh. The BFFs were recreated independently. The other seven service IDs remained unchanged.
+
+Final run passed all 42 backend cases in 67.74 s (18 original and 24 new), Ruff, mypy, Chrome Copilot, competing-browser CDC and LAN checks. Offline tests ran before restoring Groq. Six separate authenticated requests then ran in llm mode, with no fallback or retry and a nine-second pause between requests. The owner trace endpoint returned matching tool records. IDs below are local test evidence.
+
+| Live execution | Verified tools and results |
+| --- | --- |
+| 2ed1ab24-a3c5-4541-a6da-4dd807b0a648 | itinerary preserved 40% → 90% at A60 Garden, 31 minutes saved |
+| 47c817b1-ddb5-42cd-a132-62da3657da26 | stations and itinerary returned 3 available ports, B22 incompatible, C60 unreachable and 6 meal options |
+| cede96e3-c16d-4ead-84f1-3a559cf44d1b | requirements and itinerary changed the saved target from 90% to 80%, kept current 40%, veg, 30000 paise, zero slack |
+| 2e3905e2-4495-4007-8551-8b30900aa936 | propose_booking for A60 Garden, dine in, declined |
+| eb0eac0a-6ba7-47c5-bdb8-482b08404dc1 | propose_order for one simulated meal, 25000 paise, declined |
+| a43f494a-98d6-4ea4-b6e7-0807360952b2 | conflict after simulated delay, 2040 s dining against 2160 s charging, 300 s buffer, −180 s margin and zero actual extra wait |
+
+Both proposals rejected missing decisions with HTTP 422. The live checks left the reservation history and unplaced order unchanged. These are individual executions, not a sustained load test.
+
+## Phase 6 evidence
+
+12 December 2026 · Windows, Docker Desktop and Chrome · working tree based on a1d91d5. [Copilot source](backend/copilot.py), [shared UI](packages/features/Copilot.tsx), [API tests](backend/test_copilot.py), [browser test](verify-copilot.mjs) and [demo](README.md#phase-6--volt-ai-copilot).
+
+| Criteria | Observations |
+| --- | --- |
+| 1, 2 | TypeScript, ESLint, both Vitest tests, four workspace production builds and both Expo exports passed. Android and iOS each produced a 4.3 MB Hermes bundle. Planner emitted a chunk size warning. No new physical-device run. |
+| 2, 3 | Chrome loaded the shell and all three independent remotes. Copilot confirmed a reviewed booking, read the trace, confirmed a simulated meal at 390 px and retrieved visit status. LAN API, origin allowlist and authenticated WebSocket checks passed. |
+| 4, 5, 6 | The regression suite exercised SQL state, Mongo traces, cache invalidation and WAL delivery. Chrome withdrew a competing quote on change and completed the delayed meal, takeaway, charging and departure flow. |
+| 7, 8 | Ruff, mypy, ownership and redaction checks support quality review. Trace records expose tool durations and outcomes. Automated scanning and monitoring retain their separate gates below. |
+| 9, 10 | No new deployment or legacy integration claims. |
+
+The provider protocol tests use a double for tool calling, timeout, connection errors, invalid tools and budget exhaustion. The authenticated flow uses real local services in deterministic mode. No provider key was configured. Live LLM behavior remains unverified.
+
+Final backend run passed 18 tests in 67.15 seconds including 8 Copilot cases. Two concurrent decisions returned 200 and 409. Expired, wrong-owner, malformed and stale decisions were rejected. The delay changed the margin to −360 seconds and the takeaway preview projected +540 seconds. The owner can inspect confirmed trace `ffdb618a-9234-45cb-9cdb-5faa264b436b` on this demo database. The A60 WAL event `voltstop.public.chargers:0:29` at LSN 29407760 matched the WebSocket event ID. All nine containers were healthy and the connector and task were running.
+
+Run the following sequentially after starting the stack and preview servers. Browser tests create demo reservations. Run with a blank AI_API_KEY for the offline integration case.
+
+```powershell
+docker compose run --rm setup sh -c "ruff format --check --no-cache && ruff check --no-cache && mypy --ignore-missing-imports --cache-dir=/tmp/mypy . && pytest -q -s -p no:cacheprovider --tb=short"
+npm.cmd run check
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
+node verify-copilot.mjs
+node verify.mjs
+node verify-visit.mjs
+node verify-lan.mjs
+Set-Location apps/mobile
+$env:CI='1'
+npx.cmd expo export --platform android --platform ios --max-workers 2
+```
 
 ## Phase 4 and 5 evidence
 

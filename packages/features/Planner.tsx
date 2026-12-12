@@ -1,4 +1,5 @@
 import React from "react";
+import { Copilot } from "./Copilot";
 import { VisitPanel } from "./VisitPanel";
 import { View, useWindowDimensions } from "react-native";
 import { Form } from "./Form";
@@ -25,11 +26,18 @@ export default function Planner(props: Props) {
   const summary = p && <Summary p={p} />;
   return (
     <Screen model={m} title="Smart Stop Planner">
+      <Copilot
+        m={m}
+        visit={
+          m.feed.visits.find((v) => v.id === m.booked?.id) ??
+          m.feed.visits.find((v) => !v.closed)
+        }
+      />
       {m.booked && <VisitPanel m={m} focus={m.booked.id} />}
       {w >= 1100 ? (
         <View style={{ flexDirection: "row", gap: 20 }}>
           <View style={{ width: "25%", minWidth: 288, gap: 18 }}>
-            <Form m={m} />
+            <Form key={JSON.stringify(m.ctx.journey)} m={m} />
             <Book m={m} />
           </View>
           <View style={{ flex: 1, gap: 18 }}>
@@ -44,7 +52,7 @@ export default function Planner(props: Props) {
         </View>
       ) : (
         <>
-          <Form m={m} />
+          <Form key={JSON.stringify(m.ctx.journey)} m={m} />
           {map}
           {summary}
           <Ports m={m} />

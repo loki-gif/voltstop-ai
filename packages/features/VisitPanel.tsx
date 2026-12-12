@@ -17,6 +17,7 @@ import {
   dateTime,
 } from "../ui";
 import type { Stop } from "./shared";
+import { Copilot } from "./Copilot";
 
 const labels: Record<Action, string> = {
   start: "Start simulated charge",
@@ -106,6 +107,7 @@ export function VisitPanel({ m, focus }: { m: Stop; focus?: string }) {
           </ScrollView>
         </>
       )}
+      {!focus && <Copilot key={v.id} m={m} visit={v} />}
       <VisitDetail key={v.id} v={v} m={m} />
     </View>
   );

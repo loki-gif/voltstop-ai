@@ -2,7 +2,59 @@
 
 The Smart Stop Planner is the default experience. This document describes the target architecture. See [Phase 2 evidence](SCORING_MATRIX.md#phase-2-evidence) and [runnable commands](README.md#run-the-phase-2-backend) for the implemented subset.
 
-Phase 2 runs both FastAPI services and the worker inside Compose. It uses psycopg with transactional numbered SQL migrations instead of adding an ORM and Alembic. A single backend image contains separate entry points. The seeded corridor has fixed route legs. POST /plans returns current estimates and marks occupied candidates instead of searching later slots. POST /plans/{id}/preview returns meal options and a timeline. Immutable plan inputs and a fresh quote comparison protect the charger-only proposal. The worker records CDC metadata in MongoDB and sends public refresh hints. Automated revision creation, order handling, telemetry and AI tools remain future work.
+Phase 2 runs both FastAPI services and the worker inside Compose. It uses psycopg with transactional numbered SQL migrations. A single backend image contains separate entry points. The seeded corridor has fixed route legs. POST /plans returns current estimates and marks occupied candidates. POST /plans/{id}/preview returns meal options and a timeline. Immutable plan inputs and a fresh quote comparison protect the charger-only proposal. The worker records CDC metadata in MongoDB and sends public refresh hints.
+
+## Implemented Copilot · Phase 6
+
+The Phase 2 description above is historical. Visits, orders, telemetry and tool execution are implemented in later slices. See [setup and demonstration](README.md#phase-6--volt-ai-copilot).
+
+```mermaid
+sequenceDiagram
+  participant UI as Shared Copilot
+  participant B as FastAPI BFF
+  participant P as Optional Groq provider
+  participant C as Core
+  participant M as MongoDB
+  UI->>B: Authenticated message, journey, optional visit
+  B->>C: Resolve identity
+  loop Within remaining call budget
+    opt Provider enabled
+      B->>P: Prompt, schemas and compact tool results
+      P-->>B: Proposed function calls
+    end
+    B->>C: Validated reads or previews
+    C-->>B: Authoritative facts
+  end
+  B->>M: Record execution and private pending action
+  B-->>UI: Grounded cards, trace and optional review
+  UI->>B: Explicit decision
+  B->>M: Atomically claim owner's pending trace
+  opt Confirmed and unexpired
+    B->>C: Revalidate and commit using execution ID
+  end
+  B->>M: Record outcome
+```
+
+All routes below require demo bearer authentication under `/api/v1/assistant`.
+
+| Method and path | Contract |
+| --- | --- |
+| GET /status | Provider, model, enabled flag and call limits. No credential or provider probe. |
+| POST /messages | Nonblank message up to 600 characters, Journey object and optional visit_id. Returns answer, journey, preview, menu, visit, proposal and trace. |
+| GET /traces/{id} | Owner-scoped execution excluding private_action. Another driver's ID returns 404. |
+| POST /traces/{id}/decision | Strict boolean confirmed. Decline consumes the proposal. Stale or duplicate decisions can return 409. |
+
+The [registry](backend/copilot.py) rejects unknown names and extra fields. Journey tools are vehicle, requirements, stations, compatibility, arrival, duration, restaurants, schedule, itinerary and propose_booking. Visit tools are menu, propose_order, charging, dining, conflict, alternatives and propose_change. The first matching feasible option in core route order wins. The provider selects tools and arguments. Server templates, typed cards and the existing timeline render facts. Free-form model prose cannot override times, prices or availability. Provider failure discards partial choices while retaining the consumed call budget. The offline parser supports the seeded prompts and has limited language coverage.
+
+Events refresh current visit data through the existing feed. Explanations and takeaway reviews run on request. The model cannot confirm a write. Booking uses the core quote deadline. Order and takeaway previews execute the same core command inside a rolled-back transaction. Reviews expire after 120 seconds and carry the visit revision. PostgreSQL owns the final write. MongoDB and SQL have separate transactions. Reconcile processing or uncertain decisions with visit history after interruption.
+
+MongoDB voltstop.tool_runs records UUID, owner, plan or visit correlation, UTC creation, model, mode, validated arguments, durations, structured summaries, error category, action and confirmation. Prompts, bearer headers, provider secrets and model reasoning are excluded. Tool outputs are data only. No generic HTTP, SQL, execution or confirmation tool is exposed.
+
+### Phase 6.1 guardrails
+
+The BFF resolves numeric instructions before tool selection. It binds them to the submitted Journey, keeps the same values on fallback and validates the merged object. A requirements call cannot replace these numbers with model guesses. Ambiguous percentage requests return a clarification without executing any tools. Core still computes energy, durations, fit and price.
+
+The provider checks complete tool batches against the registry and validates JSON arguments before execution. A successful itinerary can end planning without an extra completion call. Booking requests still need a proposal. Each execution can retry once for transport failures or HTTP 408, 429, 500, 502, 503 and 504. Retry-After accepts seconds or an HTTP date. Delays outside the remaining budget lead to fallback. Invalid calls and permanent client errors do not retry. Sanitized provider_failures on the same execution record capture the category, delay and retry decision. Logging uses the execution UUID, category and retry flag.
 
 ## Implemented visit loop · Phases 4 and 5
 

@@ -262,6 +262,19 @@ def change_visit(
     return value
 
 
+@api.post("/visits/{vid}/preview")
+def preview_change(
+    vid: UUID, data: visits.Command, user=Depends(actor), db=Depends(connection)
+):
+    """Run the same validation and projection as confirmation, without a commit."""
+    if data.action not in ("order", "takeaway"):
+        raise HTTPException(403, "unsupported proposal")
+    try:
+        return visits.command(db, vid, user, "preview-" + secrets.token_hex(16), data)
+    finally:
+        db.rollback()
+
+
 @api.post("/clock")
 def advance_clock(db=Depends(connection)):
     return visits.tick(db)

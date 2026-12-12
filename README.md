@@ -4,6 +4,46 @@
 
 **[Launch the local application](http://127.0.0.1:5173/)** · Plan a journey, confirm a charger and simulated order, monitor a visit and adapt to a delay. No real payment or restaurant transaction occurs.
 
+## Phase 6 · Volt AI Copilot
+
+Open **Ask Volt** in Planner or on a selected Driver or Café visit. The same component runs in Expo and the three independent remotes. Planner uses the last submitted form, so submit edits before asking. With no key, a clearly labelled **deterministic** parser handles the demo grammar. Manual planning stays available independently.
+
+For an existing Phase 5 installation, keep the volumes and run from the repository root in PowerShell. For a new checkout, complete backend setup and frontend installation below first.
+
+```powershell
+docker compose build core
+docker compose up -d --no-build --wait core bff
+npm.cmd run build
+node serve.mjs
+```
+
+Reuse an existing preview process on ports 5173–5176 after rebuilding. Otherwise keep that terminal open and stop it with Ctrl+C. For mobile also run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./mobile-lan.ps1` and follow the Expo instructions below.
+
+### Optional provider
+
+Use only the ignored root `.env`. Leave AI_API_KEY blank for offline use. To enable [Groq tool calling](https://console.groq.com/docs/tool-use/overview), set AI_PROVIDER=groq, AI_MODEL=[openai/gpt-oss-20b](https://console.groq.com/docs/model/openai/gpt-oss-20b), AI_BASE_URL=https://api.groq.com/openai/v1 and set AI_API_KEY privately. AI_TIMEOUT_SECONDS=8 controls the provider budget and AI_MAX_TOOL_CALLS=8 caps selection including fallback. AI_PROVIDER=compatible accepts a trusted HTTPS [Chat Completions compatible](https://console.groq.com/docs/openai) base with tool support. Only the BFFs need the key. Recreate the BFF with `docker compose up -d --no-build --wait bff` and rerun the LAN script after configuration changes. Never use EXPO_PUBLIC or VITE for secrets.
+
+Configured status indicates credentials are present. Verify live inference by asking for a plan and checking for **LLM tool selection**, the expected model and successful tools. Provider errors may switch to deterministic mode. The provider receives your question and selected tool results. Avoid sensitive text. Only core data and server explanations appear as recommendations.
+
+### Battery inputs and retries
+
+Use “current battery 30%, target battery 75%” or “40% to 80%”. A lone unlabelled battery percentage prompts a clarification. Current charge supports 0–100% and target charge supports 1–100%. Submitted settings carry forward unless the prompt supplies a change. Vehicle capacity uses kWh and vehicle power uses kW. Check the returned journey and trace before accepting a proposal.
+
+Groq calls share an eight-second default budget and at most one transient retry per message. The server honors Retry-After when it fits. A busy provider may trigger deterministic mode. A trace marked deterministic is fallback evidence only, even when earlier steps used the provider. See [verification](SCORING_MATRIX.md#phase-61-verification).
+
+### Demo on a free A60 slot
+
+Choose Asha, set an unused future departure and press **Plan my stop**. Use the default vehicle. Open Ask Volt and try the following in order.
+
+1. **A** “Plan Oak to Bay 40% to 80% veg under ₹300 Garden” shows the seeded route, timeline and savings.
+2. **B** “Find a restaurant that fits” compares feasible meals. Expand **Show tool results**.
+3. **E** “Propose a booking A60 Garden” creates a review. Check the interval, then press **Confirm booking**. Ask “Order one meal” and confirm the separate simulated order.
+4. **D** “Charging and dining status” reads the linked visit. For a repeatable delay, leave charging scheduled until after the next step.
+5. **F** In another browser session use Operations to delay that visit once. Ask “Explain the delay and suggest takeaway”. With default timings the margin changes from −6 minutes to a projected +9 minutes. Decline for now.
+6. **C** “Explain conflict” requests a fresh proposal. Confirm takeaway to apply it, refresh the trace, then start charging in Driver. Live visit data updates without model calls on each tick.
+
+The assistant carries forward structured journey preferences and shows the last four turns locally. Repeat a specific port or restaurant in a booking request. It supports one menu line per proposal and switching eligible orders to takeaway. Use Café for a larger cart. Reservation changes, cancellations and arbitrary order edits are unavailable through Copilot. If a confirmation loses connectivity, check the visit and trace before trying again.
+
 ## Phases 4 and 5 · simulated visits
 
 ### Start or upgrade
