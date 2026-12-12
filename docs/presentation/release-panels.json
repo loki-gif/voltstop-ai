@@ -1,0 +1,134 @@
+{
+  "volt-overview": [
+    {
+      "title": "API availability",
+      "samples": 181
+    },
+    {
+      "title": "Throughput",
+      "samples": 181
+    },
+    {
+      "title": "Server errors",
+      "samples": 108
+    },
+    {
+      "title": "Cache hit ratio",
+      "samples": 144
+    },
+    {
+      "title": "API response time",
+      "samples": 216
+    },
+    {
+      "title": "Live connections",
+      "samples": 181
+    },
+    {
+      "title": "Active sessions",
+      "samples": 181
+    },
+    {
+      "title": "Reservations",
+      "samples": 181
+    },
+    {
+      "title": "Faulted chargers",
+      "samples": 181
+    },
+    {
+      "title": "Saved on closed visits",
+      "samples": 181
+    },
+    {
+      "title": "Food orders",
+      "samples": 181
+    },
+    {
+      "title": "Preparation delays",
+      "samples": 181
+    },
+    {
+      "title": "Conflicting meals",
+      "samples": 181
+    },
+    {
+      "title": "Completed sessions",
+      "samples": 181
+    },
+    {
+      "title": "Agent outcomes • since restart",
+      "samples": 326
+    },
+    {
+      "title": "Agent activity • since restart",
+      "samples": 543
+    }
+  ],
+  "volt-technical": [
+    {
+      "title": "Services ready",
+      "samples": 723
+    },
+    {
+      "title": "Prometheus scrapes",
+      "samples": 1267
+    },
+    {
+      "title": "CDC throughput",
+      "samples": 543
+    },
+    {
+      "title": "Domain events",
+      "samples": 1594
+    },
+    {
+      "title": "Consumer lag",
+      "samples": 181
+    },
+    {
+      "title": "Processing errors",
+      "samples": 181
+    },
+    {
+      "title": "Invalidations",
+      "samples": 181
+    },
+    {
+      "title": "Firing alerts",
+      "samples": 182
+    },
+    {
+      "title": "Provider latency • since restart",
+      "samples": 149
+    },
+    {
+      "title": "Tool executions",
+      "samples": 470
+    },
+    {
+      "title": "Processing latency",
+      "samples": 173
+    },
+    {
+      "title": "BFF status codes",
+      "samples": 839
+    },
+    {
+      "title": "Reservation conflicts",
+      "samples": 181
+    },
+    {
+      "title": "Provider errors",
+      "samples": 181
+    },
+    {
+      "title": "Cache failures",
+      "samples": 181
+    },
+    {
+      "title": "Telemetry writes",
+      "samples": 181
+    }
+  ]
+}

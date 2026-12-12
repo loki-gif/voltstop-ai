@@ -1,5 +1,7 @@
 # VoltStop AI
 
+**[Final release handoff](docs/presentation/FINAL_HANDOFF.md)** · Start here for the verified demo, fallback slots, service URLs, release limitations and recovery steps.
+
 **Phase 9 handoff** · [Judge walkthrough](docs/presentation/DEMO_SEQUENCE.md) · [Evidence and ten diagrams](docs/presentation/EVIDENCE_PACK.md) · [Scoring matrix](SCORING_MATRIX.md). The [AWS deployment](docs/architecture/DEPLOYMENT_STRATEGY.md) and [utility ERP integration](docs/architecture/LEGACY_INTEGRATION.md) are theoretical designs. The runnable application remains local.
 
 **Smart Stop Planner** answers “Where can I charge and finish lunch before my car is ready?” Enter a journey, battery details, food preferences, budget and dining time. Compare reachable stations on a map and see a minute-by-minute itinerary, remaining margin and time saved. When a kitchen delay or charger fault breaks the plan, review alternatives before committing.

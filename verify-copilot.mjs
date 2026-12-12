@@ -35,10 +35,15 @@ try {
   await click("Confirm order");
   await frame.getByText(/Confirmed · View/).waitFor();
   await click("Charging and dining status");
-  await frame
-    .getByText(/dining · .*ms/)
-    .first()
-    .waitFor();
+  // Both status tools return the combined visit snapshot. Validate its contents.
+  const status = frame.getByText(/^(charging|dining) · ok · [\d.]+ ms/).first();
+  await status.waitFor();
+  await click("Show tool results");
+  const snapshot = JSON.parse((await status.innerText()).split(" ms · ")[1]);
+  assert.equal(snapshot.meal, "scheduled");
+  for (const key of ["remaining", "dining_seconds"]) {
+    assert.ok(Number.isFinite(snapshot[key]) && snapshot[key] > 0, key);
+  }
   assert.deepEqual(errors, []);
   console.log("Mobile viewport order confirmation and visit status passed");
 } finally {
