@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "groq-token"
+description = "Groq credential"
+regex = '''gsk_[A-Za-z0-9_-]{24,}'''

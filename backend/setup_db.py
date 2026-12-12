@@ -83,7 +83,7 @@ for _ in range(60):
         print("Connector and task RUNNING")
         break
     if "FAILED" in states:
-        raise RuntimeError(status["tasks"][0]["trace"][:500])
+        raise RuntimeError("CDC task failed. Inspect connector status locally.")
     time.sleep(1)
 else:
     raise RuntimeError("Connector not ready")

@@ -15,7 +15,9 @@ services:
       - ./backend/mobile_bff.py:/app/mobile_bff.py:ro
     ports:
       - "${LAN_IP:?}:8000:8000"
-    command: uvicorn mobile_bff:app --host 0.0.0.0
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: uvicorn mobile_bff:app --host 0.0.0.0 --no-access-log --no-proxy-headers --ws-max-size 1024
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health/ready')"]
       interval: 5s

@@ -1,6 +1,23 @@
 # Judging checklist
 
-Ten criteria worth 10 points each. Phases 2–6 provide evidence below. Theoretical criteria require reviewed designs. No score is claimed.
+Ten criteria worth 10 points each. Phases 2–7 provide evidence below. Theoretical criteria require reviewed designs. No score is claimed.
+
+## Phase 7 security evidence
+
+December 12, 2026 · Windows, Docker Desktop, Node 26.15.0 and Python 3.12.16 · local changes based on d214285. Criterion 7 is partially demonstrated. **The infrastructure gate fails on outstanding high findings.** No GitHub-hosted run, external PR review, publication or branch protection is claimed.
+
+[Workflow](.github/workflows/review.yml) · [Local scan implementation](security/scan.mjs) · [Reproduction, threat review and advisory inventory](SECURITY.md) · [Security tests](backend/test_security.py)
+
+| Check | Local observation | Evidence |
+| --- | --- | --- |
+| Workflow | Actionlint 1.7.9 passed. Read-only GitHub permissions, pinned action commits, four independent security jobs, two quality jobs and a disposable integration stack | .github/workflows/review.yml |
+| Secrets | Gitleaks found no unresolved secrets in nonignored working files, Git index or historical refs. Reviewed one historical false positive on a blank template field. Private dotenv files ignored | tmp/security/secrets/summary.json |
+| Static review | Bandit and Semgrep returned zero findings after review. Semgrep checked 42 files. An isolated arithmetic eval fixture failed with exit 1, then passed with exit 0 after direct arithmetic replaced eval | tmp/security/static/summary.json |
+| Dependencies | pip-audit dropped from 17 rows to 0. Image inventory matched 33 Python pins. npm audit found 7 moderate nodes from 5 advisories. Trivy filesystem reported 5 medium entries in the same two packages. Neither reported high or critical application dependency issues | tmp/security/dependencies/summary.json |
+| Infrastructure | Both Compose policy checks passed. Trivy config returned two low DS-0026 findings. Final backend image had 0 critical, 47 high, 59 medium, 68 low and 16 unknown rows. The 47 high rows map to 11 Debian CVEs with no fixed version in the scan. Earlier image had 57 high rows | tmp/security/infra/summary.json |
+| Regressions | All 42 original and 10 new backend tests passed with keyless assistant configuration. Ruff, mypy, TypeScript, ESLint, 2 frontend tests, npm lock dry run and four production builds passed. Chrome verified the remotes and invalidation of a competing reservation via CDC. The LAN check verified CORS, authentication and WebSocket delivery. All nine containers healthy. Groq subsequently selected requirements and itinerary for an 80% target without a write | backend/test_security.py, verify.mjs, verify-lan.mjs |
+
+Local reports are intentionally ignored. Run the commands in SECURITY.md to generate them and the combined per-package table at tmp/security/review.md. CI uploads sanitized per-job reports for seven days. To close the remaining scoring gate, resolve or formally review the image blockers and demonstrate a failing then passing PR on an authorized remote.
 
 ## Phase 6.1 verification
 

@@ -7,13 +7,13 @@ from uuid import uuid4
 from fastapi import HTTPException
 from pydantic import Field
 from psycopg.types.json import Jsonb
-from planner import Payload
+from planner import Confirm
 
 SPEED = max(1, min(120, int(os.getenv("SIMULATION_SPEED", "36"))))
 OPS = {"accelerate", "delay", "faster", "slower", "fault", "ready", "reset"}
 
 
-class Command(Payload):
+class Command(Confirm):
     action: Literal[
         "start",
         "pause",
@@ -31,7 +31,6 @@ class Command(Payload):
         "reset",
     ]
     revision: int = Field(ge=0)
-    confirmed: Literal[True]
     cart: dict[str, int] = Field(default_factory=dict, max_length=10)
     takeaway: bool = False
     total_paise: int = Field(default=0, ge=0)
@@ -445,10 +444,9 @@ def all_visits(db, user):
             }
         result.append(snapshot(r))
     recent = db.execute(
-        "SELECT id,visit,revision,kind,at_time FROM visit_events "
-        + ("" if op else "WHERE driver=%s ")
-        + "ORDER BY at_time DESC LIMIT 30",
-        () if op else (user,),
+        """SELECT id,visit,revision,kind,at_time FROM visit_events
+           WHERE %s OR driver=%s ORDER BY at_time DESC LIMIT 30""",
+        (op, user),
     ).fetchall()
     return {"visits": result, "events": recent}
 

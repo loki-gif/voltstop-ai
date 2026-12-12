@@ -6,6 +6,8 @@ x-health: &health
 x-python: &python
   image: voltstop-backend:local
   build: ./backend
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   environment: &base
     APP_PASSWORD: ${APP_PASSWORD:?}
     CORE_SERVICE_TOKEN: ${CORE_SERVICE_TOKEN:?}
@@ -41,7 +43,7 @@ services:
       AI_MAX_TOOL_CALLS: ${AI_MAX_TOOL_CALLS:-8}
       CORE_SERVICE_TOKEN: ${CORE_SERVICE_TOKEN:?}
     ports: ["127.0.0.1:8000:8000"]
-    command: uvicorn bff:app --host 0.0.0.0
+    command: uvicorn bff:app --host 0.0.0.0 --no-access-log --no-proxy-headers --ws-max-size 1024
     depends_on:
       core: {condition: service_healthy}
   worker:
@@ -51,7 +53,7 @@ services:
     command: python worker.py
     healthcheck:
       <<: *health
-      test: ["CMD", "python", "-c", "import os,time;assert time.time()-os.stat('/tmp/heartbeat').st_mtime<20"]
+      test: ["CMD", "python", "-c", "import os,time,sys;sys.exit(time.time()-os.stat('/run/voltstop/heartbeat').st_mtime>=20)"]
   db:
     image: postgres:16.11-alpine
     command: postgres -c wal_level=logical -c max_slot_wal_keep_size=512MB

@@ -1,0 +1,3 @@
+# Assertions in pytest modules are test expectations. Application assertions remain checked.
+assert_used:
+  skips: ['*/test_*.py']

@@ -1,0 +1,47 @@
+rules:
+  - id: python-unsafe-interpreter
+    languages: [python]
+    severity: ERROR
+    message: Do not interpret untrusted strings or deserialize executable objects.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: pickle.loads(...)
+      - pattern: yaml.unsafe_load(...)
+      - pattern: os.system(...)
+      - pattern: subprocess.$F(..., shell=True, ...)
+  - id: python-dynamic-sql
+    languages: [python]
+    severity: ERROR
+    message: Use fixed queries and bound parameters.
+    pattern-either:
+      - pattern: $DB.execute(f"...", ...)
+      - pattern: $DB.execute("...".format(...), ...)
+      - pattern: $DB.execute($SQL % $X, ...)
+  - id: python-tls
+    languages: [python]
+    severity: ERROR
+    message: Require TLS validation.
+    pattern: $CLIENT.$F(..., verify=False, ...)
+  - id: js-unsafe-interpreter
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Avoid runtime evaluation and unsafe HTML.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: $ELEMENT.innerHTML = $HTML
+      - pattern: document.write(...)
+  - id: wildcard-message
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Specify the exact destination origin.
+    pattern: $FRAME.postMessage($DATA, "*")
+  - id: public-credential
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Never load provider credentials in client code.
+    pattern-either:
+      - pattern: process.env.AI_API_KEY
+      - pattern: process.env.EXPO_PUBLIC_AI_API_KEY
+      - pattern: import.meta.env.VITE_AI_API_KEY

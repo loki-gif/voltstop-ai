@@ -1,6 +1,10 @@
 import os
 import json
 import asyncio
+import logging
+import re
+from time import monotonic
+from fastapi.exceptions import RequestValidationError
 from typing import cast
 import redis.asyncio as aioredis
 from fastapi import WebSocket, WebSocketDisconnect
@@ -18,6 +22,65 @@ app.include_router(copilot_router)
 cache = redis.Redis(host="redis", socket_connect_timeout=0.4, socket_timeout=0.4)
 client = httpx.Client(base_url="http://core:8000", timeout=10)
 prefix = "/api/v1"
+limits = aioredis.Redis(host="redis", socket_timeout=1, socket_connect_timeout=1)
+origins = {
+    f"http://{host}:{port}"
+    for host in ("localhost", "127.0.0.1")
+    for port in range(5173, 5177)
+}
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request: Request, exc: RequestValidationError):
+    return JSONResponse({"detail": "invalid_request"}, 422)
+
+
+async def limited(host: str, group: str, maximum: int) -> bool:
+    # Set the TTL atomically, even if the client disconnects.
+    key = f"limit:{group}:{host}"
+    async with limits.pipeline(transaction=True) as pipe:
+        pipe.incr(key)
+        pipe.expire(key, 60, nx=True)
+        count, _ = await pipe.execute()
+    return count > maximum
+
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    path = request.url.path
+    group, maximum = {
+        prefix + "/demo/sessions": ("login", 60),
+        prefix + "/assistant/messages": ("assistant", 20),
+    }.get(path, ("api", 600))
+    try:
+        if int(request.headers.get("content-length", "0")) > 32768:
+            response = JSONResponse({"detail": "too_large"}, 413)
+        elif path.startswith(prefix) and await limited(
+            request.client.host if request.client else "unknown", group, maximum
+        ):
+            response = JSONResponse(
+                {"detail": "rate_limit"}, 429, headers={"Retry-After": "60"}
+            )
+        elif request.method == "POST" and request.headers.get("content-length") is None:
+            response = JSONResponse({"detail": "length_required"}, 411)
+        else:
+            response = await call_next(request)
+    except redis.RedisError:
+        response = JSONResponse({"detail": "temporarily_unavailable"}, 503)
+    except Exception as exc:
+        logging.error("request failure type=%s", type(exc).__name__)
+        response = JSONResponse({"detail": "internal_error"}, 500)
+    if response.status_code in (401, 403, 429):
+        logging.warning("security group=%s status=%d", group, response.status_code)
+    response.headers.update(
+        {
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+            "Cache-Control": "no-store",
+        }
+    )
+    return response
 
 
 def call(req: Request, payload=None, path=None):
@@ -123,9 +186,18 @@ def change(
 @app.websocket(prefix + "/events")
 async def events(ws: WebSocket):
     """Send public availability hints only, never another driver's booking ID."""
+    if ws.headers.get("origin") not in (None, *origins):
+        await ws.close(code=1008)
+        return
     await ws.accept()
     try:
+        if await limited(ws.client.host if ws.client else "unknown", "socket", 60):
+            await ws.close(code=1008)
+            return
         token = await asyncio.wait_for(ws.receive_text(), timeout=5)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+            await ws.close(code=1008)
+            return
         async with httpx.AsyncClient() as auth:
             response = await auth.get(
                 "http://core:8000/internal/v1/identity",
@@ -139,8 +211,16 @@ async def events(ws: WebSocket):
             return
         async with aioredis.Redis(host="redis") as broker, broker.pubsub() as channel:
             await channel.subscribe("changes")
+            refresh = monotonic() + 60
             while True:
                 msg = await channel.get_message(timeout=10)
+                if monotonic() >= refresh:
+                    async with httpx.AsyncClient() as auth:
+                        response = await auth.send(response.request)
+                    if response.status_code != 200:
+                        await ws.close(code=1008)
+                        return
+                    refresh = monotonic() + 60
                 if msg is None:
                     await ws.send_json({"type": "heartbeat"})
                     continue
@@ -167,5 +247,7 @@ async def events(ws: WebSocket):
                             "table": event["table"],
                         }
                     )
-    except (WebSocketDisconnect, TimeoutError, redis.RedisError):
+    except WebSocketDisconnect:
         return
+    except (TimeoutError, KeyError, redis.RedisError, httpx.HTTPError):
+        await ws.close(code=1008)

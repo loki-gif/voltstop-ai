@@ -4,6 +4,12 @@
 
 **[Launch the local application](http://127.0.0.1:5173/)** · Plan a journey, confirm a charger and simulated order, monitor a visit and adapt to a delay. No real payment or restaurant transaction occurs.
 
+## Phase 7 · Automated review
+
+See [SECURITY.md](SECURITY.md) for the local scan commands, release gates, test isolation and remaining demo risks. The [workflow](.github/workflows/review.yml) runs on master pushes, pull requests targeting master and manual dispatch. It needs no Groq key. See [recorded local results](SCORING_MATRIX.md#phase-7-security-evidence) before publishing.
+
+The shared backend image now checks dependencies at build time, removes the runtime package installer and starts without Linux capabilities. Rebuild with `docker compose build core` after changing dependency pins. Keep the ignored environment files private. Use only a trusted LAN for Expo. The demo identity selector allows operator access.
+
 ## Phase 6 · Volt AI Copilot
 
 Open **Ask Volt** in Planner or on a selected Driver or Café visit. The same component runs in Expo and the three independent remotes. Planner uses the last submitted form, so submit edits before asking. With no key, a clearly labelled **deterministic** parser handles the demo grammar. Manual planning stays available independently.

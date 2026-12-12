@@ -55,7 +55,7 @@ def simulate():
                         "voltstop.telemetry", key=sample["id"], value=json.dumps(sample)
                     )
                 producer.poll(0.1)
-                Path("/tmp/simulator").touch()
+                Path("/run/voltstop/simulator").touch()
             except Exception as error:
                 print("clock", type(error).__name__)
             sleep(0.9)
@@ -66,9 +66,9 @@ Thread(target=simulate, daemon=True).start()
 telemetry = MongoClient[dict]("mongo").voltstop.telemetry
 while not stopping:
     msg = consumer.poll(1)
-    clock = Path("/tmp/simulator")
+    clock = Path("/run/voltstop/simulator")
     if consumer.assignment() and clock.exists() and time() - clock.stat().st_mtime < 12:
-        Path("/tmp/heartbeat").touch()
+        Path("/run/voltstop/heartbeat").touch()
     if not msg or msg.error():
         continue
     if msg.value():
@@ -118,6 +118,6 @@ while not stopping:
             except Exception as error:
                 print(type(error).__name__)
                 sleep(2)
-        print(json.dumps(record))
+        print(json.dumps({key: record[key] for key in ("_id", "table", "op")}))
     consumer.commit(message=msg, asynchronous=False)
 consumer.close()

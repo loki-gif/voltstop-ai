@@ -1,0 +1,115 @@
+name: VoltStop review
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.lock
+      - working-directory: backend
+        run: |
+          pip install -r requirements.lock
+          pip check
+          ruff check --output-format=github
+          ruff format --check
+          mypy --ignore-missing-imports .
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+          cache: npm
+      - run: npm ci --no-audit
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  review:
+    name: Scan ${{ matrix.scope }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [secrets, static, dependencies, infra]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+      - run: node security/scan.mjs ${{ matrix.scope }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: security-${{ matrix.scope }}
+          path: tmp/security/${{ matrix.scope }}/summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      AI_API_KEY: ''
+      SIMULATION_SPEED: '36'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Generate disposable test credentials
+        run: |
+          for name in POSTGRES_PASSWORD APP_PASSWORD CDC_PASSWORD CORE_SERVICE_TOKEN; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - name: Boot seeded stack
+        run: |
+          docker compose build core
+          docker compose run --rm -T --no-deps setup python - <<'PY'
+          import importlib.metadata as meta
+          from pathlib import Path
+          def normalize(text):
+              return text.strip().lower().replace("_", "-")
+          installed = {normalize(f"{pkg.name}=={pkg.version}") for pkg in meta.distributions()}
+          locked = {normalize(line) for line in Path("requirements.lock").read_text().splitlines() if line}
+          if installed != locked:
+              raise SystemExit("Backend dependencies differ from the audited lock")
+          PY
+          docker compose up -d --wait db redis mongo broker connect
+          docker compose run --rm setup
+          docker compose up -d --no-build --wait core bff worker
+      - name: Integration, CDC, consent and security
+        run: docker compose run --rm --no-deps setup pytest -q --tb=no -p no:cacheprovider
+      - if: always()
+        run: docker compose down

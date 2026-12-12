@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, AwareDatetime
+from pydantic import BaseModel, ConfigDict, Field, AwareDatetime, field_validator
 
 
 class Payload(BaseModel):
@@ -35,6 +35,13 @@ class Selection(Payload):
 
 class Confirm(Payload):
     confirmed: Literal[True]
+
+    @field_validator("confirmed", mode="before")
+    @classmethod
+    def require_consent(cls, value):
+        if value is not True:
+            raise ValueError("explicit consent required")
+        return value
 
 
 def estimate(j: Journey, c: dict) -> dict:
