@@ -29,12 +29,15 @@ services:
     environment:
       <<: *base
       SIMULATION_SPEED: ${SIMULATION_SPEED:-36}
-    command: uvicorn core:app --host 0.0.0.0
+      OBS_SERVICE: core
+      GRAFANA_URL: ${GRAFANA_URL:-http://127.0.0.1:3000/d/volt-overview}
+    command: uvicorn core:app --host 0.0.0.0 --no-access-log
     depends_on:
       db: {condition: service_healthy}
   bff:
     <<: [*python, *api]
     environment:
+      OBS_SERVICE: bff
       AI_PROVIDER: ${AI_PROVIDER:-groq}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.groq.com/openai/v1}
       AI_MODEL: ${AI_MODEL:-openai/gpt-oss-20b}
@@ -49,6 +52,7 @@ services:
   worker:
     <<: *python
     environment:
+      OBS_SERVICE: worker
       CORE_SERVICE_TOKEN: ${CORE_SERVICE_TOKEN:?}
     command: python worker.py
     healthcheck:
@@ -102,7 +106,55 @@ services:
     healthcheck:
       <<: *health
       test: ["CMD", "curl", "-fsS", "http://localhost:8083/connectors"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    mem_limit: 384m
+    ports: ["127.0.0.1:9090:9090"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=2d","--storage.tsdb.retention.size=512MB"]
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - promdata:/prometheus
+    healthcheck:
+      <<: *health
+      test: ["CMD","wget","-qO-","http://127.0.0.1:9090/-/ready"]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    profiles: [monitoring]
+    mem_limit: 96m
+    command: ["--config.file=/etc/alertmanager/config.yml","--storage.path=/alertmanager","--cluster.listen-address="]
+    volumes:
+      - ./monitoring/alertmanager:/etc/alertmanager:ro
+      - alerts:/alertmanager
+    ports: ["127.0.0.1:9093:9093"]
+    healthcheck:
+      <<: *health
+      test: ["CMD","wget","-qO-","http://127.0.0.1:9093/-/ready"]
+  grafana:
+    image: grafana/grafana:12.3.1
+    profiles: [monitoring]
+    mem_limit: 384m
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /opt/volt/overview.json
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/opt/volt:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD","wget","-qO-","http://127.0.0.1:3000/api/health"]
 volumes:
+  promdata:
+  alerts:
+  grafana:
   pg:
   mongo:
   broker:

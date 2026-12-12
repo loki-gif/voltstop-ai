@@ -1,7 +1,7 @@
 import os
 import json
 import asyncio
-import logging
+import observability as obs
 import re
 from time import monotonic
 from fastapi.exceptions import RequestValidationError
@@ -68,10 +68,10 @@ async def protect(request: Request, call_next):
     except redis.RedisError:
         response = JSONResponse({"detail": "temporarily_unavailable"}, 503)
     except Exception as exc:
-        logging.error("request failure type=%s", type(exc).__name__)
+        obs.log("request_failed", severity="ERROR", error=exc)
         response = JSONResponse({"detail": "internal_error"}, 500)
     if response.status_code in (401, 403, 429):
-        logging.warning("security group=%s status=%d", group, response.status_code)
+        obs.log("security", severity="WARN", kind=group, status=response.status_code)
     response.headers.update(
         {
             "X-Content-Type-Options": "nosniff",
@@ -83,9 +83,13 @@ async def protect(request: Request, call_next):
     return response
 
 
+obs.install(app)
+
+
 def call(req: Request, payload=None, path=None):
     route = path or req.url.path[len(prefix) :]
     headers = {
+        "x-request-id": obs.cid.get(),
         "x-service": os.environ["CORE_SERVICE_TOKEN"],
         "authorization": req.headers.get("authorization", ""),
         "idempotency-key": req.headers.get("idempotency-key", ""),
@@ -123,13 +127,16 @@ def chargers(request: Request):
         key = b"chargers:" + generation
         value = cast(bytes | None, cache.get(key))
         if value:
+            obs.cache.labels("hit").inc()
             return JSONResponse(json.loads(value), headers={"X-Cache": "HIT"})
+        obs.cache.labels("miss").inc()
         result = call(request)
         if result.status_code == 200:
             cache.setex(key, 15, bytes(result.body))
         result.headers["X-Cache"] = "MISS"
         return result
     except redis.RedisError:
+        obs.cache.labels("failure").inc()
         return call(request)
 
 
@@ -156,6 +163,11 @@ def confirm(
     idempotency_key: str = Header(min_length=1, max_length=100),
 ):
     return call(request, data)
+
+
+@app.get(prefix + "/operations/incidents")
+def incidents(request: Request):
+    return call(request)
 
 
 @app.get(prefix + "/history")
@@ -190,6 +202,7 @@ async def events(ws: WebSocket):
         await ws.close(code=1008)
         return
     await ws.accept()
+    connected = False
     try:
         if await limited(ws.client.host if ws.client else "unknown", "socket", 60):
             await ws.close(code=1008)
@@ -209,6 +222,8 @@ async def events(ws: WebSocket):
         if response.status_code != 200:
             await ws.close(code=1008)
             return
+        connected = True
+        obs.ws.inc()
         async with aioredis.Redis(host="redis") as broker, broker.pubsub() as channel:
             await channel.subscribe("changes")
             refresh = monotonic() + 60
@@ -223,9 +238,11 @@ async def events(ws: WebSocket):
                     refresh = monotonic() + 60
                 if msg is None:
                     await ws.send_json({"type": "heartbeat"})
+                    obs.sent.labels("heartbeat").inc()
                     continue
                 if msg["type"] == "subscribe":
                     await ws.send_json({"type": "ready"})
+                    obs.sent.labels("ready").inc()
                 elif msg["type"] == "message":
                     event = json.loads(msg["data"])
                     if "driver" in event:
@@ -239,6 +256,7 @@ async def events(ws: WebSocket):
                                     "kind": event["kind"],
                                 }
                             )
+                            obs.sent.labels("visit").inc()
                         continue
                     await ws.send_json(
                         {
@@ -247,7 +265,11 @@ async def events(ws: WebSocket):
                             "table": event["table"],
                         }
                     )
+                    obs.sent.labels("availability").inc()
     except WebSocketDisconnect:
         return
     except (TimeoutError, KeyError, redis.RedisError, httpx.HTTPError):
         await ws.close(code=1008)
+    finally:
+        if connected:
+            obs.ws.dec()

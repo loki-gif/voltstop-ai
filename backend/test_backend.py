@@ -150,7 +150,18 @@ def test_access():
 
 def test_reservation_race():
     clients = [login(n) for n in ("asha", "ravi")]
-    j = journey()
+    # The persistent demo database may already contain a claim at a random time.
+    for _ in range(8):
+        j = journey()
+        candidate = clients[0].post("/plans", json=j)
+        assert candidate.status_code == 201
+        if any(
+            p["charger"] == "A60" and not p.get("reason")
+            for p in candidate.json()["ports"]
+        ):
+            break
+    else:
+        pytest.fail("No free A60 slot for the reservation race")
     paths = [propose(c, plan(c, j)) for c in clients]
     key = {"Idempotency-Key": str(uuid4())}
 

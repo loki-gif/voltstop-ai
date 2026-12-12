@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { View, Modal, ScrollView, useWindowDimensions } from "react-native";
+import {
+  View,
+  Modal,
+  ScrollView,
+  useWindowDimensions,
+  Linking,
+  Platform,
+} from "react-native";
 import { BatteryCharging, Utensils, Radio } from "lucide-react-native";
 import { Visit, MenuItem, VisitCommand, Action } from "../api";
 import {
@@ -68,13 +75,74 @@ function Track({
     </View>
   );
 }
+function Incidents({ m }: { m: Stop }) {
+  const [feed, setFeed] =
+    useState<Awaited<ReturnType<typeof m.client.incidents>>>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    async function read() {
+      try {
+        const data = await m.client.incidents();
+        if (live) {
+          setFeed(data);
+          setFailed(false);
+        }
+      } catch {
+        if (live) setFailed(true);
+      }
+    }
+    void read();
+    const timer = setInterval(() => void read(), 5000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [m.client]);
+  return (
+    <View style={s.card}>
+      <View style={[s.spread, { flexWrap: "wrap" }]}>
+        <T bold>Alertmanager · recent notifications</T>
+        {feed &&
+          Platform.OS === "web" &&
+          /^https?:\/\//.test(feed.dashboard) && (
+            <Button onPress={() => void Linking.openURL(feed.dashboard)}>
+              Open Grafana
+            </Button>
+          )}
+      </View>
+      {failed ? (
+        <T color={amber}>Incident feed unavailable</T>
+      ) : !feed ? (
+        <Hint>Checking notifications…</Hint>
+      ) : !feed.incidents.length ? (
+        <Hint>
+          No notifications recorded. Start the monitoring profile to receive
+          alerts.
+        </Hint>
+      ) : (
+        feed.incidents.slice(0, 4).map((row) => (
+          <View key={row.at} style={[s.spread, { flexWrap: "wrap" }]}>
+            <T color={row.status === "firing" ? amber : mint}>
+              {row.name} · {row.status}
+            </T>
+            <Hint>{new Date(row.at).toLocaleString()}</Hint>
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
 export function VisitPanel({ m, focus }: { m: Stop; focus?: string }) {
   const [selected, choose] = useState("");
   const rows = m.feed.visits;
   const v = rows.find((row) => row.id === (focus || selected)) ?? rows[0];
   if (!v)
     return (
-      <Hint>No visits yet. Confirm a reservation in Planner to begin.</Hint>
+      <>
+        {m.session.identity === "ops" && <Incidents m={m} />}
+        <Hint>No visits yet. Confirm a reservation in Planner to begin.</Hint>
+      </>
     );
   return (
     <View style={{ gap: 14 }}>
@@ -83,6 +151,7 @@ export function VisitPanel({ m, focus }: { m: Stop; focus?: string }) {
           <T bold size={18}>
             {m.session.identity === "ops" ? "Demo operations" : "Your visits"}
           </T>
+          {m.session.identity === "ops" && <Incidents m={m} />}
           <ScrollView horizontal showsHorizontalScrollIndicator>
             <View style={[s.row, { paddingBottom: 8 }]}>
               {rows.map((row) => (

@@ -1,0 +1,75 @@
+[
+  {
+    "step": "targets",
+    "at": "2026-12-12T15:36:42.147Z",
+    "up": [
+      "alertmanager:9093",
+      "grafana:3000",
+      "mobile-bff:9100",
+      "localhost:9090",
+      "core:9100",
+      "worker:9100",
+      "bff:9100"
+    ]
+  },
+  {
+    "step": "baseline",
+    "at": "2026-12-12T15:36:42.259Z",
+    "faults": 0,
+    "events": 0,
+    "reservations": 95
+  },
+  {
+    "step": "agent",
+    "at": "2026-12-12T15:36:44.013Z",
+    "mode": "llm",
+    "tools": [
+      "requirements",
+      "itinerary"
+    ],
+    "status": "ok",
+    "target": 80
+  },
+  {
+    "step": "fault submitted",
+    "at": "2026-12-12T15:36:50.370Z",
+    "charger": "A60"
+  },
+  {
+    "step": "CDC and socket",
+    "at": "2026-12-12T15:36:54.913Z",
+    "faults": 1,
+    "events": 1,
+    "socket": true
+  },
+  {
+    "step": "Prometheus",
+    "at": "2026-12-12T15:37:07.017Z",
+    "status": "firing"
+  },
+  {
+    "step": "Alertmanager",
+    "at": "2026-12-12T15:37:07.021Z",
+    "state": "active",
+    "startsAt": "2026-12-12T15:37:06.175Z"
+  },
+  {
+    "step": "receiver",
+    "at": "2026-12-12T15:37:07.185349+00:00",
+    "name": "ChargerFault",
+    "status": "firing"
+  },
+  {
+    "step": "restored",
+    "at": "2026-12-12T15:37:11.715Z",
+    "faults": 0,
+    "prometheus": "clear",
+    "alertmanager": "clear"
+  },
+  {
+    "step": "receiver",
+    "at": "2026-12-12T15:37:12.183876+00:00",
+    "name": "ChargerFault",
+    "status": "resolved"
+  }
+]

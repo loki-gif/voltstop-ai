@@ -1,6 +1,7 @@
 """A reservation is the visit correlation key; all time offsets are virtual seconds."""
 
 import os
+import observability as obs
 from math import ceil
 from typing import Literal
 from uuid import uuid4
@@ -296,9 +297,15 @@ def persist(db, r, events):
         ),
     )
     for kind in dict.fromkeys(events + ["itinerary.replanned"]):
-        db.execute(
-            "INSERT INTO visit_events(visit,driver,revision,kind) VALUES (%s,%s,%s,%s)",
+        event = db.execute(
+            "INSERT INTO visit_events(visit,driver,revision,kind) VALUES (%s,%s,%s,%s) RETURNING id",
             (r["id"], r["driver"], r["revision"], kind),
+        ).fetchone()
+        obs.log(
+            "event_staged",
+            kind=kind,
+            event_id=str(event["id"]),
+            correlation=str(r["id"]),
         )
 
 

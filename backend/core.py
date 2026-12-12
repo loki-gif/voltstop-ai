@@ -1,4 +1,10 @@
 import os
+import json
+import redis
+import observability as obs
+from prometheus_client import REGISTRY
+from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.registry import Collector
 import visits
 import hashlib
 import secrets
@@ -31,6 +37,73 @@ def connection():
         row_factory=dict_row,
     ) as db:
         yield db
+
+
+class StopMetrics(Collector):
+    def describe(self):
+        return []
+
+    def collect(self):
+        # Read committed snapshots only. Never advance simulation or preview writes.
+        with psycopg.connect(
+            host="db",
+            dbname="voltstop",
+            user="voltstop_app",
+            password=os.environ["APP_PASSWORD"],
+            row_factory=dict_row,
+            connect_timeout=2,
+            options="-c statement_timeout=1500",
+        ) as db:
+            counts = db.execute("""SELECT
+                (SELECT count(*) FROM chargers WHERE NOT healthy) AS faulty_chargers,
+                (SELECT count(*) FROM reservations) AS reservations,
+                (SELECT count(*) FROM visits WHERE active) AS active_sessions,
+                (SELECT count(*) FROM visits WHERE state->>'status'='completed') AS completed_sessions,
+                (SELECT count(*) FROM visits WHERE state->>'order' IS NOT NULL) AS orders""").fetchone()
+            rows = db.execute(visits.BASE + " WHERE v.state IS NOT NULL").fetchall()
+            views = [visits.snapshot(r) for r in rows]
+            counts["saved_seconds"] = sum(v["saved"] for v in views if v["closed"])
+            counts["schedule_conflicts"] = sum(
+                1
+                for v in views
+                if not v["closed"] and v["dining_remaining"] and v["margin"] < 0
+            )
+        for name, value in counts.items():
+            yield GaugeMetricFamily(
+                "volt_" + name, "Committed stop data: " + name, value=value
+            )
+
+
+REGISTRY.register(StopMetrics())
+obs.install(app)
+incident_store = redis.Redis(host="redis", socket_timeout=2)
+
+
+@app.post("/monitor/alerts")
+def receive(body: dict):
+    # This route is reachable only inside Compose and has no BFF proxy.
+    for item in body["alerts"]:
+        labels = item["labels"]
+        name = labels["alertname"]
+        status = item["status"]
+        if name not in {
+            "BackendDown",
+            "ApiErrors",
+            "ApiSlow",
+            "ChargerFault",
+            "ConsumerFailure",
+            "ProviderFailure",
+        } or status not in {"firing", "resolved"}:
+            raise HTTPException(422, "unknown_alert")
+        record = dict(
+            name=name, status=status, at=datetime.now(timezone.utc).isoformat()
+        )
+        with incident_store.pipeline() as pipe:
+            pipe.lpush("monitor:incidents", json.dumps(record))
+            pipe.ltrim("monitor:incidents", 0, 49)
+            pipe.execute()
+        obs.log("alert_received", kind=name, status=status)
+    return {"accepted": True}
 
 
 @app.get("/health/ready")
@@ -68,6 +141,18 @@ def login(data: Login, db=Depends(connection)):
 @api.get("/identity")
 def identity(user=Depends(actor)):
     return {"user": user}
+
+
+@api.get("/operations/incidents")
+def incidents(user=Depends(actor)):
+    if user != "ops":
+        raise HTTPException(403, "operator_only")
+    return {
+        "dashboard": os.getenv("GRAFANA_URL", "http://127.0.0.1:3000/d/volt-overview"),
+        "incidents": [
+            json.loads(row) for row in incident_store.lrange("monitor:incidents", 0, 9)
+        ],
+    }
 
 
 @api.get("/chargers")

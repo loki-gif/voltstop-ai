@@ -1,0 +1,33 @@
+groups:
+  - name: voltstop
+    rules:
+      - alert: BackendDown
+        expr: up{job=~"voltstop|mobile"} == 0 or volt_ready == 0
+        for: 15s
+        labels: {severity: critical, category: infrastructure}
+        annotations: {summary: "Backend unavailable on {{ $labels.instance }}"}
+      - alert: ApiErrors
+        expr: sum(rate(volt_http_requests_total{status=~"5..",instance=~".*bff:9100"}[2m])) / sum(rate(volt_http_requests_total{instance=~".*bff:9100"}[2m])) > 0.05
+        for: 30s
+        labels: {severity: critical, category: infrastructure}
+        annotations: {summary: "More than 5% of BFF requests failed"}
+      - alert: ApiSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(volt_http_duration_seconds_bucket{instance=~".*bff:9100"}[2m]))) > 3
+        for: 1m
+        labels: {severity: warning, category: infrastructure}
+        annotations: {summary: "BFF p95 exceeds 3 seconds"}
+      - alert: ChargerFault
+        expr: volt_faulty_chargers > 0
+        for: 10s
+        labels: {severity: critical, category: domain}
+        annotations: {summary: "Charger unavailable. Check Driver operations."}
+      - alert: ConsumerFailure
+        expr: up{instance="worker:9100"} == 0 or volt_ready{instance="worker:9100"} == 0 or volt_consumer_lag{instance="worker:9100"} > 100 or sum(increase(volt_event_errors_total{instance="worker:9100"}[1m])) > 2
+        for: 15s
+        labels: {severity: critical, category: infrastructure}
+        annotations: {summary: "Worker unavailable, behind or repeatedly failing"}
+      - alert: ProviderFailure
+        expr: sum(increase(volt_provider_errors_total[2m])) >= 2 or sum(increase(volt_agent_total{mode="fallback"}[2m])) >= 2
+        for: 10s
+        labels: {severity: warning, category: provider}
+        annotations: {summary: "Repeated AI provider errors or fallback"}

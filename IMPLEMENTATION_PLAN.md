@@ -264,6 +264,48 @@ Calculate remaining charge from current energy, effective power and remaining bo
 
 Keep base Compose small. Add data, streaming and monitoring profiles. Budget roughly 8 GB total for containers initially, measure actual usage, constrain broker to one core and tune JVM heap. Run mobile on a physical device, pause unused tooling and record heavy profiles separately if necessary. Disclose which services ran together.
 
+## Phase 8 monitoring
+
+```mermaid
+flowchart LR
+  Web[Driver operations] --> BFF
+  BFF --> Core
+  Core --> PG[(PostgreSQL)]
+  PG -->|WAL| Connect --> Redpanda --> Worker
+  Worker -->|Redis hints| BFF
+  Prometheus -->|Private scrape every 5s| BFF
+  Prometheus --> Core
+  Prometheus --> Worker
+  Grafana --> Prometheus
+  Prometheus --> Alertmanager
+  Alertmanager -->|Firing and resolved| Core
+  Core -->|Last 50 notifications| Redis
+```
+
+The optional monitoring profile uses named volumes for Grafana, Alertmanager and Prometheus. Prometheus retains up to two days or 512 MB. Grafana provisions a proxy datasource and two read-only dashboards. Prometheus discovers the optional LAN BFF by internal DNS. Each single-process application exports on internal port 9100. No BFF route proxies the metrics or the internal receiver. The receiver trusts the private Compose network. Only operators can read the latest ten deliveries through GET /api/v1/operations/incidents. The app shows the last four on a five-second refresh. Its delivery log is bounded and subject to Redis eviction.
+
+Request counters use route templates and status. API histograms span 5 ms to 32 seconds. Health checks and simulator ticks are excluded. Current session, order, fault, reservation and savings gauges read committed SQL data. Savings include closed visits only. Active includes paused visits. Conflicts count open meal schedules with negative safety margins. The demo collector reads the small visit history on each scrape. Aggregate or materialize this data for larger workloads. Counters reset on service restart and CDC throughput counts deliveries, including replays. Consumer lag uses nonnegative partition values from librdkafka statistics, with NaN when unavailable. Tool names come from the validated registry. LLM, keyless local and provider fallback modes are distinct. Missing samples remain unavailable.
+
+| Query or series | Meaning |
+| --- | --- |
+| `up` and `volt_ready` | Scrape success and application readiness |
+| `sum(rate(volt_http_requests_total{instance=~".*bff:9100"}[2m]))` | Combined BFF requests per second |
+| `histogram_quantile(0.95,sum by(le)(rate(volt_http_duration_seconds_bucket{instance=~".*bff:9100"}[2m])))` | BFF p95 latency |
+| `sum(rate(volt_cache_total{result="hit"}[5m])) / sum(rate(volt_cache_total{result=~"hit|miss"}[5m]))` | Catalog hit fraction |
+| `volt_faulty_chargers`, `volt_active_sessions`, `volt_saved_seconds` | SQL ground truth |
+| `sum by(kind)(increase(volt_domain_total[5m]))` | Visit events processed from CDC |
+| `sum by(mode,result)(volt_agent_total)` | Assistant execution outcomes |
+
+See the [rules](monitoring/prometheus/rules.yml) for the exact PromQL. BackendDown waits 15 s for failed scrape or readiness. ApiErrors waits 30 s above 5% BFF server errors. ApiSlow waits 60 s above 3 s p95. ChargerFault waits 10 s for an unhealthy charger. ConsumerFailure waits 15 s for a worker outage, over 100 lagged messages or repeated errors. ProviderFailure waits 10 s after repeated errors or fallback in two minutes. Delivery groups by name and instance, waits one second and sends resolutions. A core outage can delay its own notifications until recovery.
+
+Example application record with identifiers replaced:
+
+```json
+{"timestamp":"2026-12-12T15:30:04Z","service":"core","severity":"INFO","event":"event_staged","request_id":"<request>","correlation_id":"<visit>","event_id":"<event>","kind":"charger.fault","duration_ms":0}
+```
+
+Staging is not evidence of commit. Only a corresponding WAL-derived worker event proves CDC. Instantaneous markers use zero duration. HTTP, agent and processing events report elapsed time. System container and library logs retain their native formats.
+
 ## Operations and delivery
 
 Emit structured logs with request, operation, duration, status and correlation IDs. Scrape request counts, latency histograms, cache hits, replan latency, conflict counts, provider fallback counts, active sessions, fault count and consumer lag. Avoid per-user metric labels. Grafana shows throughput, p95, utilization and fault trends. Start with 5-second scrapes and a fault lasting 30 seconds triggering Alertmanager to a local logging webhook with resolved messages enabled. Verify delivery. GitHub Actions on PR and push runs Ruff, ESLint, type checks, tests, builds, Semgrep and Trivy filesystem/image scans. Publish inline review annotations and fail on lint errors, high-confidence security findings or high/critical vulnerabilities. Restrict workflow permissions and keep fork jobs secret-free.

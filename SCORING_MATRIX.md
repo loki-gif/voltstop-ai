@@ -1,6 +1,25 @@
 # Judging checklist
 
-Ten criteria worth 10 points each. Phases 2–7 provide evidence below. Theoretical criteria require reviewed designs. No score is claimed.
+Ten criteria worth 10 points each. Phases 2–8 provide evidence below. Theoretical criteria require reviewed designs. No score is claimed.
+
+## Phase 8 evidence
+
+December 12, 2026 · Windows and Docker Desktop · local changes based on 8c70bfd. **Criterion 8 demonstrated locally** through structured application logs, live dashboards, alert delivery and recovery. [Reproduction](README.md#phase-8--live-monitoring) · [Metrics and rules](IMPLEMENTATION_PLAN.md#phase-8-monitoring) · [Alert evidence](docs/alert-evidence.json) · [Panel checks](docs/dashboard-evidence.json).
+
+| Check | Actual observation |
+| --- | --- |
+| Stack | All 12 containers healthy after recovery. All 7 scrape targets up, including both BFFs, core, worker, Prometheus, Alertmanager and Grafana. The four application readiness series were 1. |
+| Provisioning | promtool validated configuration and six rules. amtool validated the route and receiver. Grafana datasource health returned OK. All 16 [overview](docs/volt-overview.png) and 16 [technical](docs/volt-technical.png) panels returned finite samples via the Grafana Prometheus proxy in a 15-minute window. Playwright opened both dashboards in Chrome. |
+| Logging | The core staging record and worker record for the A60 fault had the same domain event UUID. The worker received voltstop.public.visit_events:0:808. The operator UI rendered the resolved incident and Grafana link. |
+| Regressions | Ruff, mypy, 52 existing and 6 new backend tests passed (58 in 69.70 s). The first run hit a previously occupied test slot. The race fixture now checks availability before the same simultaneous requests. The final race returned 409 and 201. WAL event voltstop.public.chargers:0:63 at LSN 32934936 matched the socket. |
+| Clients and AI | TypeScript, ESLint, 2 source UI tests, all four Vite builds and Chrome Copilot booking and order verification passed. The broad Vitest discovery also included ignored scan copies, so only the two original tests are counted. A live Groq call ran requirements and itinerary with target 80%. |
+| Resources | One docker stats sample totaled 1781.17 MiB across 12 containers (1.74 GiB of 7.455 GiB) and 25.09% summed CPU. Prometheus 51.99 MiB, Grafana 122.2 MiB and Alertmanager 31.57 MiB together used 205.76 MiB. This is a snapshot, not peak load. |
+
+**A60 fault timeline** in UTC, from [the authenticated demonstration](monitoring/verify.mjs). The gauge and worker fault counter began at zero. The test submitted a fault at 15:36:50.370. By 15:36:54.913 both read one and the visit WebSocket had reported the event. Prometheus was firing and Alertmanager active at 15:37:07. The core webhook received firing at 15:37:07.185. After reset the gauge returned to zero and both alert lists cleared by 15:37:11.715. The receiver recorded resolved at 15:37:12.183.
+
+**Separate service failure** using [outage.ps1](monitoring/outage.ps1) on an idle stack. BackendDown fired for the worker at 15:36:18 UTC, reached Alertmanager, then cleared after recovery at 15:36:31 UTC. Other alert conditions were syntax checked but not individually fault-injected.
+
+**Criterion 7 follow-up**. The security workflow still enforces high findings. Local scans demonstrated detection, dependency remediation and gate failure. Compose policy passed with specific loopback monitoring mappings. The backend image still had 47 high rows and zero critical. The two low Dockerfile warnings and five medium JS advisories remain. Bandit reported one low B106 on the deliberate private-marker in the redaction test, a test-only false positive. Semgrep and pip-audit returned zero. The new monitoring images are outside the backend image scan. No remote workflow run is claimed.
 
 ## Phase 7 security evidence
 

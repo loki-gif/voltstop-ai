@@ -4,6 +4,42 @@
 
 **[Launch the local application](http://127.0.0.1:5173/)** · Plan a journey, confirm a charger and simulated order, monitor a visit and adapt to a delay. No real payment or restaurant transaction occurs.
 
+## Phase 8 · Live monitoring
+
+Start the seeded app as described below. For an existing installation, keep database volumes and rebuild the shared Python image. Use PowerShell at the repository root.
+
+```powershell
+docker compose build core
+docker compose up -d --no-build --wait core worker bff
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./mobile-lan.ps1
+docker compose --profile monitoring up -d --wait prometheus alertmanager grafana
+npm.cmd run build
+node serve.mjs
+```
+
+Skip the mobile command if you are not using LAN mode. Configure the public Expo LAN host first. Reuse running preview servers. All three monitoring ports are loopback only. [Grafana overview](http://127.0.0.1:3000/d/volt-overview) and [service health](http://127.0.0.1:3000/d/volt-technical) have anonymous Viewer access. Initial admin creation and the login form are disabled. No admin password is required. [Prometheus targets](http://127.0.0.1:9090/targets), [rules](http://127.0.0.1:9090/alerts) and [Alertmanager](http://127.0.0.1:9093) are unauthenticated local demo tools. Do not forward their ports. GRAFANA_URL controls the browser link in Driver operations.
+
+### Demonstrate criterion 8
+
+1. Open both Grafana dashboards. Sign in as the demo operator in Driver and watch recent notifications. Allow 30 seconds for startup and initial samples.
+2. In a second terminal run `node monitoring/verify.mjs --groq` on an idle stack. This creates a synthetic reservation, opens a socket, starts acceleration and invokes the operator's A60 fault command. Omit --groq for a provider-independent run. No food order or payment is placed by this script.
+3. Watch the fault gauge, the Prometheus firing alert, Alertmanager and the local receiver. The script restores the charger in a finally block and verifies resolution. Reset restores hardware availability. The interrupted visit remains in history. For manual demonstration use the existing operator controls to accelerate a reserved visit, simulate a fault, wait for notification and reset it.
+4. Run `node monitoring/dashboards.mjs` after traffic. This checks all provisioned panels through Grafana, opens Chrome and captures both dashboards. A fresh stack without AI, broker or cache activity can legitimately have missing samples. Generate a plan, a live assistant request, a booking and a meal delay before verification.
+
+Optional on an idle stack only, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./monitoring/outage.ps1`. This briefly stops and restores the worker. The simulator will not tick while it is stopped.
+
+```powershell
+docker compose --profile monitoring exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+docker compose --profile monitoring exec -T prometheus promtool check rules /etc/prometheus/rules.yml
+docker compose --profile monitoring exec -T alertmanager amtool check-config /etc/alertmanager/config.yml
+docker compose --profile monitoring ps
+docker stats --no-stream
+docker compose logs --since 5m --no-log-prefix bff core worker | Select-String 'alert_received|charger.fault|charger.restored'
+docker compose --profile monitoring stop grafana alertmanager prometheus
+```
+
+For debugging, copy an X-Request-ID from the API response and filter the service logs for that UUID. Use the matching event_staged event_id to locate cdc_processed in worker logs. Agent executions store request_id alongside the existing execution and correlation IDs. Never publish raw logs. See [monitoring design](IMPLEMENTATION_PLAN.md#phase-8-monitoring) and [local evidence](SCORING_MATRIX.md#phase-8-evidence).
+
 ## Phase 7 · Automated review
 
 See [SECURITY.md](SECURITY.md) for the local scan commands, release gates, test isolation and remaining demo risks. The [workflow](.github/workflows/review.yml) runs on master pushes, pull requests targeting master and manual dispatch. It needs no Groq key. See [recorded local results](SCORING_MATRIX.md#phase-7-security-evidence) before publishing.

@@ -1,7 +1,7 @@
 """Bounded tool selection. Only grounded, server-rendered results reach clients."""
 
 import json
-import logging
+import observability as obs
 from email.utils import parsedate_to_datetime
 from time import sleep
 import os
@@ -120,7 +120,8 @@ class Provider:
         deadline = monotonic() + remaining
         for attempt in range(2):
             try:
-                return self.request(messages, max(0.01, deadline - monotonic()))
+                with obs.provider_time.time():
+                    return self.request(messages, max(0.01, deadline - monotonic()))
             except (
                 httpx.HTTPError,
                 ValueError,
@@ -150,11 +151,13 @@ class Provider:
                     and monotonic() + delay + 0.25 < deadline
                 )
                 self.failures.append(dict(code=code, retry=retry, delay_s=delay))
-                logging.warning(
-                    "copilot execution=%s provider=%s retry=%s",
-                    self.execution,
-                    code,
-                    retry,
+                obs.provider_errors.inc()
+                obs.log(
+                    "provider_error",
+                    severity="WARN",
+                    execution=self.execution,
+                    status=code,
+                    retry=retry,
                 )
                 if not retry or delay is None:
                     raise
@@ -360,6 +363,7 @@ def local(text: str) -> list[tuple[str, dict]]:
 
 def core(req: Request):
     headers = {
+        "x-request-id": obs.cid.get(),
         "x-service": os.environ["CORE_SERVICE_TOKEN"],
         "authorization": req.headers.get("authorization", ""),
     }
@@ -736,6 +740,7 @@ def status(request: Request):
 
 @router.post("/messages")
 def message(q: Question, request: Request):
+    started = monotonic()
     send = core(request)
     user = send("/identity")["user"]
     if user == "ops":
@@ -765,6 +770,7 @@ def message(q: Question, request: Request):
     action = agent.proposal
     trace = dict(
         _id=eid,
+        request_id=obs.cid.get(),
         user=user,
         correlation_id=agent.visit.get("id") or agent.plan.get("plan_id") or eid,
         provider=cfg["provider"] if cfg["enabled"] else "none",
@@ -778,6 +784,7 @@ def message(q: Question, request: Request):
         action=action.get("kind"),
         confirmation="pending" if action else "none",
     )
+    obs.observe_agent(trace, monotonic() - started)
     try:
         runs.insert_one({**trace, "private_action": action})
     except PyMongoError:

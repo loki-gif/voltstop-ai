@@ -264,6 +264,11 @@ export function api(base: string, token = "") {
     login: (identity: User) => send<Session>("/demo/sessions", { identity }),
     catalog: () => send<Charger[]>("/chargers"),
     visits: () => send<Feed>("/visits"),
+    incidents: () =>
+      send<{
+        dashboard: string;
+        incidents: { name: string; at: string; status: string }[];
+      }>("/operations/incidents"),
     menu: (id: string) => send<MenuItem[]>("/visits/" + id + "/menu"),
     command: (id: string, cmd: VisitCommand, key: string) =>
       send<Visit>("/visits/" + id + "/commands", cmd, key),

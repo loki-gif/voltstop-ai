@@ -357,6 +357,8 @@ if (job === "infra") {
     for (const mobile of [false, true]) {
       const args = [
         "compose",
+        "--profile",
+        "monitoring",
         "--env-file",
         envfile,
         "-f",
@@ -391,11 +393,20 @@ if (job === "infra") {
             !s.security_opt?.some((x) => x.startsWith("no-new-privileges")))
         )
           finding("compose", "privileges", service, "", "HIGH");
+        const expected = bff
+          ? 8000
+          : new Map([
+              ["prometheus", 9090],
+              ["alertmanager", 9093],
+              ["grafana", 3000],
+            ]).get(service);
         for (const port of s.ports ?? [])
           if (
-            !bff ||
-            port.target !== 8000 ||
-            port.host_ip !== (service === "bff" ? "127.0.0.1" : "192.168.1.50")
+            !expected ||
+            port.target !== expected ||
+            Number(port.published) !== expected ||
+            port.host_ip !==
+              (service === "mobile-bff" ? "192.168.1.50" : "127.0.0.1")
           )
             finding("compose", "published-port", service, "", "HIGH");
       }
