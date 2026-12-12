@@ -1,0 +1,216 @@
+# VoltStop AI
+
+**Smart Stop Planner** answers “Where can I charge and finish lunch before my car is ready?” Enter a journey, battery details, food preferences, budget and dining time. Compare reachable stations on a map and see a minute-by-minute itinerary, remaining margin and time saved. When a kitchen delay or charger fault breaks the plan, review alternatives before committing.
+
+**[Launch the local application](http://127.0.0.1:5173/)** · Plan a journey, confirm a charger and simulated order, monitor a visit and adapt to a delay. No real payment or restaurant transaction occurs.
+
+## Phases 4 and 5 · simulated visits
+
+### Start or upgrade
+
+From PowerShell in the repository root, use the existing ignored .env or generate one using the backend instructions below. Set SIMULATION_SPEED=36 there if using the original template with a different value. The speed is stored on first visit action. Keep database volumes and secrets. Run setup after building the image so migration 003, menu data, topics and the updated connector are installed.
+
+```powershell
+docker compose up -d --wait db redis mongo broker connect
+docker compose build core
+docker compose run --rm setup
+docker compose up -d --no-build --wait core bff worker
+# Optional on the configured Wi-Fi with apps/mobile/.env.local
+./mobile-lan.ps1
+npm.cmd ci
+npm.cmd run build
+npm.cmd run dev
+```
+
+If the preview servers are already running, only rebuild the web bundles and reload. For mobile use the Expo commands below. Restart Metro to pick up changes if it was launched in CI mode. Use Ctrl+C for a foreground web or Expo server. Stop the LAN instance using `./mobile-lan.ps1 -Stop` and the base stack using `docker compose stop`. No reset requires deleting volumes.
+
+### Three-minute demonstration
+
+1. Open [the shell](http://127.0.0.1:5173/) as Asha. Use a fresh time, a 60 kWh car at 40%, 80% target and the default Oak–Bay corridor. Pick River A60 and Garden dine-in. Review the 36-minute window, 31-minute meal and 5-minute buffer. Confirm the reservation. This holds the actual SQL slot.
+2. Open Café and verify the short visit ID matches. Add one Garden thali for ₹250 and confirm the simulated order. Use Driver or the planner visit card to follow the same reservation. The history strip selects older visits. A charge-only reservation has no menu.
+3. Open [standalone Driver](http://127.0.0.1:5175/) in a second window as Operator. Select the same ID. Confirm **Delay prep +6 min** before charging. The driver sees a six-minute safety shortfall and a takeaway suggestion. Only the driver's explicit confirmation switches the meal. No money or real restaurant transaction is involved.
+4. Select **Start simulated charge** as the driver or **Start accelerated demo** as Operator. Start jumps to booked arrival on the simulated clock. Default speed is 36×, so 36 minutes takes about 60 seconds and 45 minutes takes 75 seconds. Real-world duration, demo countdown and simulated elapsed are labelled separately. Pause stops energy delivery while the meal clock advances.
+5. While charging, vary ETA as Operator. Shorten ETA increases simulated power, limited to 130% of nominal for demonstration. Extend ETA reduces it. Reset demo controls restores nominal power. Mark ready before prep finishes. Watch the remaining walk, food status, buffer and additional wait update. The meal sequence advances automatically. Allow the charging target and return walk to finish, then confirm **Resume journey**. Departure freezes idle time, energy cost and overlap savings.
+6. For the fault demo use a separate fresh reservation. Start charging, inject a fault and use **Reset demo controls** on the faulted visit. Recovery restores charger health. It retains the interrupted history and all commitments. Repeat with a new future slot. There is no destructive global reset.
+
+**Demo scope.** The server enforces ownership and operator roles. Anyone with access to the local demo login can select a seeded identity, including Operator. Keep the demo on a trusted network. One simulation can charge per driver and port. Each reservation permits one session and one order. Changes are limited to confirmed takeaway before readiness. Menu prep uses the longest selected item. Physical slot claims are never silently extended. The clock may simulate an overrun. Saved time measures overlap with the plugged-in interval, including pauses. Using a later ETA does not change the tariff.
+
+### Verification commands
+
+Use an idle demo stack without concurrent driver activity. Run these **sequentially** because tests share the simulated A60 port. They add visit history and temporarily change price or health. Keep the four web servers running for Chrome.
+
+```powershell
+docker compose run --rm setup ruff format --check --no-cache
+docker compose run --rm setup ruff check --no-cache
+docker compose run --rm setup mypy --ignore-missing-imports --cache-dir=/tmp/mypy .
+docker compose run --rm setup pytest -q -s -p no:cacheprovider --tb=short
+node verify.mjs
+node verify-visit.mjs
+node verify-lan.mjs
+docker compose exec broker rpk group describe voltstop-audit-v1
+docker compose ps
+```
+
+See [event contracts and deterministic scheduling](IMPLEMENTATION_PLAN.md) and [verification evidence](SCORING_MATRIX.md). The original planner and catalog remain available alongside visit controls.
+
+Target submission is 13 December 2026 at 17:00 IST (assumed, verify with organizers).
+
+## Start here
+
+- [Product scope and demo](PROJECT_SPEC.md)
+- [Architecture, contracts and build sequence](IMPLEMENTATION_PLAN.md)
+- [Acceptance tests and judging evidence](SCORING_MATRIX.md)
+- [Contributor instructions](AGENTS.md)
+- [Configuration template](.env.example)
+
+## Phase 3 · web and mobile
+
+[Open VoltStop AI](http://127.0.0.1:5173/) with the Phase 2 stack running. Choose Asha and **Open planner**. A default future journey loads automatically. The vehicle settings expand under the connector button. Pick River and Garden to see a 36-minute charge with 31 minutes saved. Review the proposal, then confirm explicitly. This creates a real local SQL reservation. Use a different future departure to repeat the demo.
+
+### Windows web startup
+
+Use Node 26.15.0 and npm 11.21.3 from the repository root. The tested Vite setup serves production bundles to avoid SVG incompatibilities in the development optimizer. Rebuild after edits. Do not start a second copy on occupied ports.
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd run dev
+```
+
+The last command starts four loopback preview servers. Stop the foreground launcher with Ctrl+C. For isolated builds use the following commands. Each server command runs in its own terminal as an alternative to the combined launcher.
+
+| App | Build | Serve | Address |
+|---|---|---|---|
+| Shell | `npm.cmd run build -w shell` | `npm.cmd run dev -w shell` | [5173](http://127.0.0.1:5173/) |
+| Planner | `npm.cmd run build -w planner` | `npm.cmd run dev -w planner` | [5174](http://127.0.0.1:5174/) |
+| Driver | `npm.cmd run build -w driver` | `npm.cmd run dev -w driver` | [5175](http://127.0.0.1:5175/) |
+| Café | `npm.cmd run build -w cafe` | `npm.cmd run dev -w cafe` | [5176](http://127.0.0.1:5176/) |
+
+Each app has an independent HTML entry and dist directory. The shell loads only the active feature in a titled iframe. It verifies the frame source and origin before passing an in-memory demo session and journey context through postMessage. Remotes accept the shell at exactly http://127.0.0.1:5173. Use that hostname consistently. Remotes also support standalone login. Only run trusted code on these local ports. Reloading clears the token. Production would need scoped session exchange.
+
+Each active remote calls the BFF through its same-origin /api HTTP and WebSocket proxy. CORS was left restricted. A live availability hint causes a fresh plan, catalog and history read and invalidates open reviews. No booking is submitted by refresh. The shell retains the last applied journey and selection across tabs. No database credentials enter the browser.
+
+### Mobile
+
+Expo SDK 58.1.3, React Native 0.88.2, React 19.3.0, React Native Web 0.21.4 and SVG 15.16.0 are locked. The Expo entry imports all three feature components directly, with shared packages/api, packages/ui and packages/features. Only the browser uses Leaflet and iframe composition.
+
+Set EXPO_PUBLIC_API_URL in the ignored apps/mobile/.env.local file to http://<Wi-Fi IPv4>:8000. The shared client derives ws://<Wi-Fi IPv4>:8000/api/v1/events. Use a trusted network only. The opt-in Docker overlay starts a second BFF using the same local image, with explicit development CORS origins and a Wi-Fi-only binding. It leaves the original loopback listener running. After changing addresses rerun setup below and restart Metro. Stop the additional listener with `./mobile-lan.ps1 -Stop`.
+
+```powershell
+./mobile-lan.ps1
+node verify-lan.mjs
+```
+
+```powershell
+Set-Location apps/mobile
+$env:REACT_NATIVE_PACKAGER_HOSTNAME = ([Uri](((Get-Content .env.local | Where-Object { $_ -match '^EXPO_PUBLIC_API_URL=' }) -split '=',2)[1])).Host
+npx.cmd expo start --lan
+```
+
+Use an SDK-compatible Expo client. Windows cannot run the iOS simulator. Cleartext LAN transport is for development only. Use HTTPS when required by device policy.
+
+### Verification
+
+```powershell
+# From the root, with web servers running for e2e
+npm.cmd run check
+npm.cmd run lint
+npm.cmd test
+npm.cmd run e2e
+Set-Location apps/mobile
+npx.cmd expo install --check
+npx.cmd expo-doctor
+npx.cmd expo export --platform android --platform ios --max-workers 2
+```
+
+The Playwright check uses installed Chrome, writes viewport captures under tmp and creates a local future reservation. The [scoring matrix](SCORING_MATRIX.md) records the tested scope.
+
+### Contract limits
+
+The BFF fixes origin and destination to Oak and Bay and supplies vehicle defaults in OpenAPI. Saved profiles, geographic coordinates, cancellation and live restaurant transactions are unavailable. Leaflet uses CRS.Simple for an interactive local schematic. The native schematic uses the same drawing. Seeded planning works without external services when the local stack is running.
+
+## Windows preflight
+
+Run from the repository root in PowerShell. These checks do not start services.
+
+```powershell
+git status --short --branch
+git remote
+git --version
+node --version
+npm.cmd --version
+py -0p
+py -3.12 --version
+git check-ignore -v --no-index .env .env.local node_modules/example .venv/example
+```
+
+## Run the Phase 2 backend
+
+Docker Desktop with Linux containers and Compose is sufficient. The host reported 8,004,472,832 bytes of engine memory. Python 3.12 runs inside the image. Only the BFF is published, on loopback. These are local demo identities with no password challenge. Do not expose the stack publicly.
+
+From the repository root, generate secrets once on a fresh checkout. Preserve the existing .env when reusing database volumes. Only the four keys below are consumed from .env in this phase. The other template entries are for future integrations.
+
+```powershell
+if (!(Test-Path .env)) {
+  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $lines = foreach ($key in 'POSTGRES_PASSWORD','CDC_PASSWORD','CORE_SERVICE_TOKEN','APP_PASSWORD') {
+    $bytes = New-Object byte[] 32
+    $rng.GetBytes($bytes)
+    "$key=$([Convert]::ToBase64String($bytes))"
+  }
+  Set-Content -Encoding ascii .env $lines
+}
+docker compose up -d --wait db redis mongo broker connect
+docker compose build core
+docker compose run --rm setup
+docker compose up -d --wait --no-build core worker bff
+docker compose ps
+```
+
+The services use one shared Python image. Rebuild core after source edits. Setup applies numbered SQL migrations once, seeds missing rows, creates broker topics and registers the pgoutput connector. Repeat setup to verify seed idempotency. Wait for all eight services to be healthy. Stop with `docker compose stop` and resume with `docker compose start`. Keep named volumes and .env together.
+
+### Try the planner
+
+Open [interactive API docs](http://127.0.0.1:8000/docs) or [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). The PowerShell example below uses the seeded Oak to Bay route and a future departure. The demo has five charging ports across three stations. Only River and Hill have restaurant data.
+
+```powershell
+$api = 'http://127.0.0.1:8000/api/v1'
+$login = Invoke-RestMethod "$api/demo/sessions" -Method Post -ContentType application/json -Body '{"identity":"asha"}'
+$headers = @{Authorization="Bearer $($login.token)"}
+$journey = @{departure_at=[DateTime]::UtcNow.AddHours(1).ToString('o'); preferences=@('veg')} | ConvertTo-Json
+$plan = Invoke-RestMethod "$api/plans" -Headers $headers -Method Post -ContentType application/json -Body $journey
+$plan.ports
+$url = "$api/plans/$($plan.plan_id)"
+$choice = '{"charger":"A120","restaurant":"Garden"}'
+Invoke-RestMethod "$url/preview" -Headers $headers -Method Post -ContentType application/json -Body $choice | ConvertTo-Json -Depth 8
+$proposal = Invoke-RestMethod "$url/proposals" -Headers $headers -Method Post -ContentType application/json -Body $choice
+$proposal | ConvertTo-Json -Depth 8
+```
+
+Review the quote. Only run this second block to confirm the charger within 120 seconds. The restaurant is advisory. If the slot is occupied, select a free port or change departure.
+
+```powershell
+$headers['Idempotency-Key'] = [guid]::NewGuid().ToString()
+Invoke-RestMethod "$api/proposals/$($proposal.id)/confirm" -Headers $headers -Method Post -ContentType application/json -Body '{"confirmed":true}'
+Invoke-RestMethod "$api/history" -Headers $headers
+```
+
+### Verify the stack
+
+The suite creates demo bookings and temporarily adds one paise to A60, restoring it in a finally block. Use a local demo database only. Tests run inside the setup container for direct SQL access. The BFF receives no database credentials.
+
+```powershell
+docker compose run --rm setup ruff format --check --no-cache
+docker compose run --rm setup ruff check --no-cache
+docker compose run --rm setup mypy --ignore-missing-imports --cache-dir=/tmp/mypy .
+docker compose run --rm setup pytest -q -s -p no:cacheprovider
+docker compose exec connect curl -fsS localhost:8083/connectors/voltstop/status
+docker compose exec db psql -U postgres -d voltstop -c "SELECT slot_name,active,confirmed_flush_lsn FROM pg_replication_slots"
+docker compose logs --tail 10 worker
+```
+
+Connect to `ws://127.0.0.1:8000/api/v1/events` and send the raw demo token in the first text frame. After ready, availability.changed frames carry an event ID and table. Refetch the plan preview on changes. The consumer stores redacted WAL metadata in MongoDB, advances the Redis catalog generation and publishes hints. Only GET /chargers is cached. Planner checks and booking writes use current SQL state.
+
+## Recorded browser evidence
+
+[Live visit](docs/live-visit.png) and [mobile viewport summary](docs/visit-summary.png) show the delayed kitchen and confirmed takeaway path. It saved 22 minutes. The original on-time dine-in scenario saved 31 minutes. Alerts and CI are future work.

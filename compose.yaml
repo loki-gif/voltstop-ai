@@ -1,0 +1,100 @@
+name: voltstop
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 40
+x-python: &python
+  image: voltstop-backend:local
+  build: ./backend
+  environment: &base
+    APP_PASSWORD: ${APP_PASSWORD:?}
+    CORE_SERVICE_TOKEN: ${CORE_SERVICE_TOKEN:?}
+x-api: &api
+  healthcheck:
+    <<: *health
+    test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health/ready')"]
+services:
+  setup:
+    <<: *python
+    profiles: [tools]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      APP_PASSWORD: ${APP_PASSWORD:?}
+      CDC_PASSWORD: ${CDC_PASSWORD:?}
+    command: python setup_db.py
+  core:
+    <<: [*python, *api]
+    environment:
+      <<: *base
+      SIMULATION_SPEED: ${SIMULATION_SPEED:-36}
+    command: uvicorn core:app --host 0.0.0.0
+    depends_on:
+      db: {condition: service_healthy}
+  bff:
+    <<: [*python, *api]
+    environment:
+      CORE_SERVICE_TOKEN: ${CORE_SERVICE_TOKEN:?}
+    ports: ["127.0.0.1:8000:8000"]
+    command: uvicorn bff:app --host 0.0.0.0
+    depends_on:
+      core: {condition: service_healthy}
+  worker:
+    <<: *python
+    environment:
+      CORE_SERVICE_TOKEN: ${CORE_SERVICE_TOKEN:?}
+    command: python worker.py
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import os,time;assert time.time()-os.stat('/tmp/heartbeat').st_mtime<20"]
+  db:
+    image: postgres:16.11-alpine
+    command: postgres -c wal_level=logical -c max_slot_wal_keep_size=512MB
+    environment:
+      POSTGRES_DB: voltstop
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "voltstop"]
+  redis:
+    image: redis:7.4.6-alpine
+    command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      <<: *health
+      test: ["CMD", "redis-cli", "ping"]
+  mongo:
+    image: mongo:7.0.26
+    command: mongod --wiredTigerCacheSizeGB 0.25
+    volumes: [mongo:/data/db]
+    healthcheck:
+      <<: *health
+      interval: 20s
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+  broker:
+    image: docker.redpanda.com/redpandadata/redpanda:v25.2.9
+    command: redpanda start --mode dev-container --smp 1 --memory 768M --reserve-memory 0M --kafka-addr 0.0.0.0:9092 --advertise-kafka-addr broker:9092
+    volumes: [broker:/var/lib/redpanda/data]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "rpk", "cluster", "info"]
+  connect:
+    image: quay.io/debezium/connect:3.2.4.Final
+    depends_on:
+      broker: {condition: service_healthy}
+    environment:
+      BOOTSTRAP_SERVERS: broker:9092
+      GROUP_ID: 1
+      CONFIG_STORAGE_TOPIC: voltstop_configs
+      OFFSET_STORAGE_TOPIC: voltstop_offsets
+      STATUS_STORAGE_TOPIC: voltstop_status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx512m
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/connectors"]
+volumes:
+  pg:
+  mongo:
+  broker:

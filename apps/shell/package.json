@@ -1,0 +1,9 @@
+{
+  "name": "shell",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite preview --port 5173 --strictPort --config ../../vite.config.ts",
+    "build": "vite build --config ../../vite.config.ts"
+  }
+}

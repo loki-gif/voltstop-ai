@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "VoltStop AI",
+    "slug": "voltstop-ai",
+    "version": "1.0.0",
+    "userInterfaceStyle": "dark",
+    "ios": { "bundleIdentifier": "app.voltstop.demo" },
+    "android": { "package": "app.voltstop.demo" }
+  }
+}

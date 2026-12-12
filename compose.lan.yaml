@@ -1,0 +1,17 @@
+services:
+  mobile-bff:
+    image: voltstop-backend:local
+    pull_policy: never
+    environment:
+      CORE_SERVICE_TOKEN: ${CORE_SERVICE_TOKEN:?}
+      MOBILE_ORIGIN: ${EXPO_PUBLIC_API_URL:?}
+    volumes:
+      - ./backend/mobile_bff.py:/app/mobile_bff.py:ro
+    ports:
+      - "${LAN_IP:?}:8000:8000"
+    command: uvicorn mobile_bff:app --host 0.0.0.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 5s
+      timeout: 4s
+      retries: 12

@@ -1,0 +1,37 @@
+﻿<!doctype html>
+<html lang="en">
+  <head><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23bdff52' d='M14 1L3 14H10L9 23L21 9H13Z'/%3E%3C/svg%3E" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VoltStop AI · cafe</title>
+    <style>
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+        background: #101412;
+        font-family: system-ui;
+        color-scheme: dark;
+      }
+      #root {
+        display: flex;
+        flex-direction: column;
+      }
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: #3a473e #101412;
+      }
+      [role="button"] {
+        transition: filter 0.16s ease;
+      }
+      [role="button"]:hover {
+        filter: brightness(1.14);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/main.tsx"></script>
+  </body>
+</html>

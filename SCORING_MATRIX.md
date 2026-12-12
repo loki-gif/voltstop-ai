@@ -1,0 +1,80 @@
+# Judging checklist
+
+Ten criteria worth 10 points each. Phases 2–5 provide evidence below. Theoretical criteria require reviewed designs. No score is claimed.
+
+## Phase 4 and 5 evidence
+
+12 December 2026, local Docker Desktop, uncommitted workspace. [Reproduction commands](README.md#verification-commands), [visit implementation](backend/visits.py), [backend tests](backend/test_visits.py), [Chrome scenario](verify-visit.mjs) and [live dashboard](docs/live-visit.png).
+
+| Criteria | Observed result | Remaining evidence |
+|---|---|---|
+| 1 | Shared VisitPanel rendered at desktop and 390 × 844 browser widths. Expo generated Android 40e2ee984ed2257336d10435e862ca79 and iOS 6e38939a81011f0dd947ce42fbaa4be9, each 4.3 MB. LAN API and authenticated WebSocket probes passed | Full updated journey on separate Android and iOS devices |
+| 2–3 | Vite built shell wSqZnf6b, planner CMLCAJvo, driver ruiw8MnU and café B6wZ0a6S. Chrome verified standalone and shell/BFF behavior. Operator in a separate browser delayed the order. Asha confirmed takeaway, paused, resumed, received a shorter ETA and completed visit fb54d6d6-5ce8-4152-9a63-bdd7df27c05c | Remote outage drill and production identity provider |
+| 4–5 | Direct SQL edit invalidated Redis. SQL persisted the reservation, order, charging state, costs and event history. MongoDB telemetry lookup verified session and broker offset. Automatic visit 70327c49-2c8f-4ac0-bd07-803540c6b62a recorded 18 SQL events, 80% charge, 36 kWh, ₹720 and 31 minutes saved | Expiry and Redis outage drill |
+| 6 | Connector and task RUNNING, logical slot active, consumer stable with zero lag at inspection. WAL LSN 28347304 correlated to voltstop.public.chargers:0:21 in MongoDB and WebSocket. Visit 4c12a56f-fdd9-4d10-b054-5eee2bff9942 delivered charging, delay, readiness, takeaway, progress and itinerary notifications. Stale revision rejected | Broker failover, replay and timed reconnect drill |
+| 7–8 | Ruff format/lint and mypy passed 9 Python files. Strict TS, ESLint and two Vitest tests passed. Pytest 10/10 passed in 64.56 s including all original seven. Nine containers healthy, live event history and operational controls demonstrated | CI review, Semgrep, Trivy, Prometheus, Grafana and automatic alert delivery |
+| 9–10 | Design sections retained in IMPLEMENTATION_PLAN.md | Review failover and legacy integration scenarios |
+
+Two browser failures exposed incorrect default visit selection before and after departure. The corrected version sorts active visits first and then uses creation time, retaining the completed summary. Both browser scripts passed after the corrections. No live payments, third-party food transactions, LLM or production authentication were tested.
+
+## Phase 3 evidence
+
+Pre-Phase 4 recheck on 12 December 2026. All four workspace production builds repeated with the same web hashes below. Chrome verify.mjs passed shell navigation, three standalone apps, a live booking and competing proposal withdrawal. Expo exported Android 6648ea948b3365527a82fa67cf757dc6 and iOS 69b6871756dd2cd4a9b3073ccf7117a8, 4.3 MB each. User confirmed Expo Go opened on a physical device. Device OS and complete on-device journey remain unverified.
+
+Local build on 12 December 2026, Node 26.15.0, npm 11.21.3, Vite 7.3.8. See [build and launch commands](README.md#phase-3--web-and-mobile), [browser verification](verify.mjs), [desktop capture](docs/planner-desktop.png) and [mobile viewport capture](docs/planner-mobile.png).
+
+```mermaid
+flowchart LR
+  Shell[Shell 5173] -->|iframe| P[Planner 5174]
+  Shell -->|iframe| D[Driver 5175]
+  Shell -->|iframe| C[Café 5176]
+  Shared[React Native features and UI] -. imports .-> P & D & C & Native[Expo Android and iOS]
+  P & D & C -->|same-origin proxy| B[FastAPI BFF 8000]
+  Native -->|HTTP and WebSocket| B
+  B --> Core[Private core]
+```
+
+1. **Shared clients.** Strict TypeScript, ESLint and two Vitest tests passed. Expo dependency check and Doctor 20/20 passed. SDK 58 generated two 4.3 MB Hermes bundles, Android 6480ed347fc5c02a3a35540fa5241485 and iOS ecfa616ec91f09c03be8c44ae29f96f6. [Native entry](apps/mobile/index.tsx) imports the same Planner, Driver and Cafe screens as web. Physical device and emulator runs are pending.
+2. **Independent web apps.** Each workspace built its own HTML and JS output. Planner DxavmbzN, Driver BFPU7kei, Café BGTDm6_r and shell WuoGlent. Rebuilding Café alone left the shell JS SHA-256 unchanged at D653BB70984F8303E8C19723D86D93A6CD8EF608BCF7EDB6BF59263D0C31E7E9. Compare with `Get-FileHash apps/shell/dist/assets/*.js` before and after `npm.cmd run build -w cafe`. [Shell](apps/shell/main.tsx) and [remote handshake](packages/features/web.tsx) exchange session and plan inputs in memory across checked origins. The combined launcher hosts four listeners in one process. Individual workspace preview commands can run in separate processes.
+3. **BFF and live changes.** Chrome automation verified shell login, real plan generation, Garden's 31-minute savings, map zoom, explicit booking, Driver and Café navigation, standalone login on all three ports and a 390 × 844 viewport without document overflow. A competing Ravi browser received a refresh after Asha confirmed, displayed a port conflict and withdrew the old confirmation. Desktop viewport 1440 × 980. The seven unchanged backend tests passed in 1.86 seconds including HTTP 201/409 and direct SQL to WebSocket event voltstop.public.chargers:0:15. No physical device, LAN, remote outage or provider integration proof claimed.
+
+## Phase 2 evidence
+
+Local Docker Desktop run, 12 December 2026. Uncommitted workspace, test file Git blob `7e9c12064432e99bdf67e957c43307ea3d47551c`. See [commands](README.md#verify-the-stack), [tests](backend/test_backend.py), [image versions](compose.yaml) and [Python lock](backend/requirements.lock).
+
+- All eight containers healthy. Migrations 001 and 002 applied. Repeat setup retained five ports and four restaurants. PostgreSQL slot voltstop_slot active, connector and task RUNNING, consumer group stable with zero lag at inspection.
+- Ruff formatting and lint passed. Mypy passed six files with missing imports ignored. Two consecutive pytest runs passed 7/7 in 2.24 s and 1.81 s. These are local checks, not CI or security scans.
+- Criteria 2–3 and 5. Separate BFF and core, owner checks, declined and stale proposals, exact fit, one-second conflict and concurrent SQL claims tested. Last race returned 409 and 201, winning reservation `9f7a1353-95f9-400b-bb5b-c63bfc50da31`. Earlier reservation `7be3eaeb-a291-47ee-8dc6-7569e20bc4bd` remained in BFF history after container recreation. No orphan claims at inspection.
+- Criteria 4–6. Warm catalog HIT, direct SQL update on A60 from 2000 to 2001 paise, MongoDB event `voltstop.public.chargers:0:13` with LSN 27218984 and matching WebSocket event ID, cache MISS with updated price. Original tariff verified restored. Earlier restart and cache failures led to partition assignment readiness and charger-only catalog invalidation before the two passing runs.
+- Outstanding tests include Redis outage and expiry, socket reconnect, replay, full replanning, billing and production resilience. Single-node broker only.
+
+| # | Criterion | Approach | Acceptance test | Evidence to retain |
+|---|---|---|---|---|
+| 1 | Shared Web, Android and iOS | Expo, React Native Web and shared TypeScript screens | Run planner, timeline, discovery and reservation on all three against one BFF. Check narrow layout and reconnect | Three labelled recordings, device/runtime versions and shared imports. Exports alone prove bundling only |
+| 2 | Micro frontends and BFF | Shell loads separate planner, driver and café web builds. FastAPI BFF calls separate core | Rebuild and replace planner alone. Disable café and use planner and driver. Trace one dashboard aggregation | Build logs, unchanged shell hash, network origins, fallback screenshot and correlated service logs |
+| 3 | Structured API | Versioned REST and OpenAPI | Exercise plan preview, revision conflicts, success, malformed request, unauthorized operator, foreign booking, duplicate retry and overlapping slot | OpenAPI export and HTTP integration report with statuses and bodies |
+| 4 | Cache | Redis cache-aside with TTL and eviction | Cold then warm route and availability reads. Book and check immediate refresh, direct SQL change eviction via CDC, expiry and Redis outage bypass | Key TTL, hit/miss counters, core request count and updated response |
+| 5 | SQL and NoSQL | PostgreSQL business state, MongoDB telemetry and tool runs | Race overlapping bookings, finish session, inspect plan revisions and bill and query related telemetry and AI records after restart | Migration, constraint, race report, SQL rows and indexed Mongo queries |
+| 6 | Streaming, push and CDC | PostgreSQL logical WAL → Debezium → Redpanda → consumer → WebSocket | Trace replan events below. Make a safe direct SQL tariff edit bypassing APIs. Observe raw update, changed UI without reload, replay deduplication and reconnect | Connector status, replication slot, event before/after as available, LSN, topic partition/offset, socket frame and timed clip |
+| 7 | Automated review and security | Planner boundary tests and GitHub Actions PR review with inline lint findings, Semgrep and Trivy | Open authorized test PR with harmless lint violation and controlled scanner fixture. Show annotations, failing gate and clean rerun after fix | PR review, workflow link, scan reports and resolution. Never seed a real secret |
+| 8 | Observability | JSON logs, live KPIs, Prometheus, Grafana and Alertmanager | Inject sustained fault, observe correlated logs, replan latency, changing utilization, firing notification and resolved notification on clear | Dashboard, query, alert rule, receiver timestamps and request ID |
+| 9 | Deployment and HA (design) | Regional cells, autoscaling and single writer per site | Walk through burst, region loss, fencing, promotion, recovery and data-loss tradeoff | Reviewed topology, capacity assumptions, thresholds, RTO/RPO targets and failover sequence |
+| 10 | Legacy Java (design) | Private adapter, scoped credentials and reliable delivery | Trace authorized call, invalid identity, timeout after commit, duplicate and legacy outage | Trust-boundary diagram, mapping, retry and reconciliation decision table |
+
+A single local broker demonstrates a real event pipeline. Label replication and multi-node resilience as untested unless separately exercised. Track blocked runtimes individually. Keep sensitive payloads out of video and public artifacts.
+
+## Smart Stop Planner release tests
+
+These tests strengthen the ten existing criteria. Keep before/after screenshots, request and event traces, and actual assertions. No extra points are assumed.
+
+| Test | Expected outcome | Criteria |
+|---|---|---|
+| Seeded route at 09:00 IST, 60 kWh, 40%, 200 Wh/km, first leg 60 km in 45 minutes, second leg 100 km in 75 minutes | Arrival 09:45 with 12 kWh (20%). Target 80% at min(60 kW vehicle, 120 kW port) needs 36 kWh and 36 minutes. With no queue, finish 10:21 and reach destination 11:36 | 1, 3 |
+| Walk 4 min, prep 8, dine 15, return 4, buffer 5 | Show 09:45 → 09:49 → 09:57 → 10:12 → 10:16. Zero slack, 67 sequential vs 36 combined minutes, 31 saved. Add one second to buffer and reject | 1, 3, 7 |
+| Invalid inputs, unreachable first or second leg, incompatible or occupied port, missing walk, dietary mismatch, unavailable venue, price above budget | Explain exclusion. Reject zero power and invalid percentages. Allow exactly budget. Never use slot padding or queue time to turn a failure into a fit | 3, 7 |
+| Disconnect map providers, then restore | Label seeded geometry, stations and restaurants. Complete the seeded plan without internet or LLM. Verify live attribution and distinguish discovered places from simulated service when online | 1, 2, 4 |
+| At plug-in delay prep by six minutes | Require 42 minutes including buffer, show six-minute shortfall. Takeaway needs 27 including buffer. Show alternative venue or no meal. No automatic order | 3, 6, 8 |
+| Independently shorten charge ETA, fault port, consume candidate slot and mark food ready | Recompute remaining time, block faulty port, refresh choices and clear remaining prep respectively. Show notification and latest revision on second screen within five seconds on warm local stack | 5, 6, 8 |
+| Replay duplicate and older CDC records, disconnect and reconnect | No duplicate actions, stale overwrite or feedback loop. Restore latest authorized timeline. Trace source LSN to socket and metric | 4, 5, 6, 8 |
+| Assistant parses preferences, proposes changes and receives decline, expired quote or competing booking | Match Python values. Preserve original claims on failure. Confirm replacement once, retry safely. Require separate order confirmation and reject another user's access | 3, 5, 7 |
+| Regional outage or legacy receipt failure during replanning | Walk through existing failover and retry designs. No duplicate booking or bill. Recompute advice after recovery | 9, 10 |
