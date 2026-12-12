@@ -2,9 +2,29 @@
 
 Ten criteria worth 10 points each. The table summarizes the supplied rubric. Detailed historical results and original acceptance goals follow it. No score is claimed.
 
-## Phase 9 submission review
+## Hosted CI results
 
-[Evidence and exported diagrams](docs/presentation/EVIDENCE_PACK.md) · [Timed demonstration and commands](docs/presentation/DEMO_SEQUENCE.md). Application frozen at bdb4d06. December 12 spot checks confirmed the shell, 12 healthy services, 7 scrape targets, database counts, cache and streaming health. The full application results below are historical.
+Phase 10.2 published `master` to the private repository [loki-gif/voltstop-ai](https://github.com/loki-gif/voltstop-ai). The [Phase 10.2 release run](https://github.com/loki-gif/voltstop-ai/actions/runs/48997722869) tested [f13770c0423c083883eee487f2f5e74d2d8b826b](https://github.com/loki-gif/voltstop-ai/commit/f13770c0423c083883eee487f2f5e74d2d8b826b).
+
+The [first push](https://github.com/loki-gif/voltstop-ai/actions/runs/48997242627) passed 55 tests and failed three. Migration 003 ran before restaurant seeding, so a fresh database had no menu items. The [seed correction](backend/seed.sql) inserts missing items after restaurants and preserves existing items on repeat setup.
+
+**Six of seven jobs passed. The overall workflow failed at the enforced Trivy gate.**
+
+| Hosted job | Conclusion | Evidence |
+|---|---|---|
+| Python | Passed | Ruff lint, format and mypy |
+| Frontend | Passed | Type checking, lint, unit tests and builds |
+| Integration | Passed | Fresh stack, **58/58 tests in 67.18 s**, including CDC and consent |
+| Scan secrets | Passed | Zero policy, working tree, index or history findings |
+| Scan static | Passed | Semgrep clean, one low Bandit finding on the test marker |
+| Scan dependencies | Passed with findings | pip-audit clean. npm and Trivy each reported five moderate or medium JavaScript findings |
+| Scan infra | Failed | Compose checks clean, two low configuration findings. Backend image had 0 critical, 47 high, 59 medium, 68 low and 16 unknown rows |
+
+Trivy reported no fixed versions for the 47 high rows across 11 Debian CVEs. The [advisory inventory](docs/presentation/SECURITY_FINDINGS.md) retains the outstanding findings. Monitoring images remain outside the backend image scan.
+
+## Submission review
+
+[Evidence and exported diagrams](docs/presentation/EVIDENCE_PACK.md) · [Timed demonstration and commands](docs/presentation/DEMO_SEQUENCE.md). Phase 9 spot checks at bdb4d06 confirmed the shell, 12 healthy services, 7 scrape targets, database counts, cache and streaming health. Local results retain their original phase labels.
 
 | # · Requirement | Implementation or proposed design | Evidence | Show the judge | Verification and limit |
 |---|---|---|---|---|
@@ -14,7 +34,7 @@ Ten criteria worth 10 points each. The table summarizes the supplied rubric. Det
 | 4 · Working cache | Redis catalog, 15 s TTL, CDC generation | Phase 2 direct tariff change, Phase 9 MISS then HIT | Run the two charger reads | Verified on catalog. Writes still require Core validation. |
 | 5 · SQL and NoSQL | PostgreSQL claims and visits, MongoDB events, telemetry and traces | [Schema](backend/003.sql), Phase 9 row and document counts | Compare reservation and telemetry counts | Real local stores. No financial settlement. |
 | 6 · Streaming, real-time push and CDC | Logical WAL, Debezium, Redpanda, worker, Redis and WebSocket | [Worker](backend/worker.py), LSN 32934936 and socket match | Show connector, group lag and live visit refresh | Verified. Single broker, simulator ticks separate from CDC. |
-| 7 · Automated review and cybersecurity | Actions, lint, types, Gitleaks, Bandit, Semgrep, pip-audit, npm audit, Trivy | [Findings](SECURITY.md), Phase 7–8 scans | Show dependency remediation and failing image gate | Local enforcement verified. Hosted run pending. 47 high rows across 11 Debian CVEs and five medium JS advisories unresolved. |
+| 7 · Automated review and cybersecurity | Actions, lint, types, Gitleaks, Bandit, Semgrep, pip-audit, npm audit, Trivy | [Hosted results](#hosted-ci-results), [local findings](SECURITY.md) | Show the corrected integration job and failing image gate | Local and hosted enforcement verified. 47 high rows across 11 Debian CVEs and five medium JS advisories unresolved. |
 | 8 · Logs, analytics, monitoring, debugging and alerts | JSON logs, Prometheus, Grafana, Alertmanager, internal receiver | [Alert timeline](docs/alert-evidence.json), [32 panel checks](docs/dashboard-evidence.json) | Trigger fault, inspect incident and reset | Firing and recovery verified. Four other rules syntax-checked only. |
 | 9 · Deployment, autoscaling, peak load and multi-region HA | [AWS capacity and DR design](docs/architecture/DEPLOYMENT_STRATEGY.md) | Diagrams 6–8, pool arithmetic, promotion checklist | Trace 5× traffic, cold cache and loss of primary | Theoretical review complete. No benchmark, deployment or measured recovery guarantee. |
 | 10 · Secure on-premises Java/API integration | [Fleet settlement design](docs/architecture/LEGACY_INTEGRATION.md) | Diagrams 9–10, example JSON/XML, decision table | Lose the SOAP reply after commit and reconcile by key | Theoretical review complete. No utility connection or agreed WSDL. |
@@ -40,7 +60,7 @@ December 12, 2026 · Windows and Docker Desktop · local changes based on 8c70bf
 
 ## Phase 7 security evidence
 
-December 12, 2026 · Windows, Docker Desktop, Node 26.15.0 and Python 3.12.16 · local changes based on d214285. Criterion 7 is partially demonstrated. **The infrastructure gate fails on outstanding high findings.** No GitHub-hosted run, external PR review, publication or branch protection is claimed.
+December 12, 2026 · Windows, Docker Desktop, Node 26.15.0 and Python 3.12.16 · local changes based on d214285. **The infrastructure gate fails on outstanding high findings.** Phase 7 covered local checks. Phase 10.2 added publication and hosted push verification. External PR review and branch protection remain unverified.
 
 [Workflow](.github/workflows/review.yml) · [Local scan implementation](security/scan.mjs) · [Reproduction, threat review and advisory inventory](SECURITY.md) · [Security tests](backend/test_security.py)
 

@@ -1,6 +1,10 @@
 # VoltStop AI · Final handoff
 
-**December 12, 2026 · Windows PowerShell · frozen application 0906f23**
+**December 12, 2026 · Windows PowerShell · Phase 10.2**
+
+Private repository [loki-gif/voltstop-ai](https://github.com/loki-gif/voltstop-ai) · `master` · [f13770c0423c083883eee487f2f5e74d2d8b826b](https://github.com/loki-gif/voltstop-ai/commit/f13770c0423c083883eee487f2f5e74d2d8b826b)
+
+**Presenter cue.** Open the [Phase 10.2 release run](https://github.com/loki-gif/voltstop-ai/actions/runs/48997722869). The first clean install exposed missing menus. Seeding menus after restaurants restored **58/58 hosted integration tests in 67.18 s**. Six of seven jobs passed. The workflow failed because the enforced Trivy high-severity gate blocked the backend image. Show the [job breakdown](../../SCORING_MATRIX.md#hosted-ci-results).
 
 Smart Stop Planner fits a meal into an EV charge, then revises the schedule when reality changes. Charging, menus and food orders are simulated. PostgreSQL, MongoDB, Redis, Debezium, Redpanda, WebSockets and live Groq were exercised locally.
 
@@ -51,7 +55,7 @@ node security/scan.mjs secrets
 docker compose --profile monitoring ps
 ```
 
-## Release checks
+## Local release checks · Phase 10.1
 
 | Check | Observation |
 |---|---|
@@ -59,7 +63,7 @@ docker compose --profile monitoring ps
 | Clients | Node 26.15.0. TypeScript, ESLint and 2 source Vitest tests passed excluding tmp copies. All four independent production builds passed. Planner 577.23 kB warning. Android and iOS Hermes exports 4.3 MB each. Both Metro manifests, LAN API and authenticated socket passed from laptop. Fresh physical-device run pending. |
 | Browser | verify.mjs passed standalone origins, booking and competing browser invalidation. verify-visit.mjs passed order, delay, conflict, takeaway, charge, pause/resume, ETA change and departure. verify-copilot.mjs timed out twice expecting only dining. Test now checks either supported status tool plus scheduled meal and positive charging and dining times. Passed live with propose_booking, propose_order and charging. |
 | Operations | 12 healthy containers, 7 targets up, [32 populated panels](release-panels.json). [Live Groq and fault evidence](release-alert.json) shows requirements + itinerary, target 80. UTC fault 16:08:15, socket 16:08:19, Prometheus and Alertmanager 16:08:31, receiver firing 16:08:32, gauge zero 16:08:36, resolved 16:08:37. |
-| Security | Fresh Gitleaks policy, working tree, index and history clean. [Retained scan inventory](SECURITY_FINDINGS.md) and [remediation](../../SECURITY.md). Image gate blocked: 0 critical, 47 high rows across 11 Debian CVEs, 59 medium, 68 low, 16 unknown. Two low Dockerfile findings and five moderate JS advisories. Phase 8 Bandit test-marker false positive. Monitoring images outside that image scan. Hosted CI pending. |
+| Security | Fresh Gitleaks policy, working tree, index and history clean. [Retained scan inventory](SECURITY_FINDINGS.md) and [remediation](../../SECURITY.md). Image gate blocked: 0 critical, 47 high rows across 11 Debian CVEs, 59 medium, 68 low, 16 unknown. Two low Dockerfile findings and five moderate JS advisories. Phase 8 Bandit test-marker false positive. Monitoring images outside that image scan. |
 
 **Recovery.** If previews fail, check ports and restart `node serve.mjs` only if stopped. For missing push inspect `docker compose exec -T connect curl -fsS localhost:8083/connectors/voltstop/status` and `docker compose exec -T broker rpk group describe voltstop-audit-v1`. Restart a stalled worker with `docker compose restart worker`, wait for readiness and reload. For provider failure use manual planning or labelled deterministic mode and the captured live evidence. Use [screenshots](EVIDENCE_PACK.md#screenshot-selection) during connectivity loss.
 
@@ -67,5 +71,5 @@ docker compose --profile monitoring ps
 
 - [ ] Reconfirm phone launch, fresh departure and clean recording without tokens. Rehearse the five-minute cut.
 - [ ] Check `git status --short`, `git log -1`, `git remote -v` and secret scan. Keep the high gate enabled and disclose its failure.
-- [ ] Only after explicit authorization create an empty repository with approved visibility. If no origin exists run `git remote add origin <approved-URL>` using the actual URL. Verify destination, then `git push -u origin master`. Review Actions and artifact access.
+- [x] Published the release to the private repository and reviewed all seven Actions jobs and four security artifacts.
 - [ ] Verify judge access to repository, deck, video and evidence links before the December 13 deadline. Confirm organizer cutoff and time zone.

@@ -4,6 +4,14 @@
 
 [Demo script](DEMO_SEQUENCE.md) · [Full verification record](../../SCORING_MATRIX.md) · [Security detail](../../SECURITY.md)
 
+## Phase 10.2 · Show the hosted release
+
+Open [loki-gif/voltstop-ai](https://github.com/loki-gif/voltstop-ai) with authorized access. Select the [Phase 10.2 release run](https://github.com/loki-gif/voltstop-ai/actions/runs/48997722869) for [f13770c0423c083883eee487f2f5e74d2d8b826b](https://github.com/loki-gif/voltstop-ai/commit/f13770c0423c083883eee487f2f5e74d2d8b826b) on `master`.
+
+1. Compare the [initial run](https://github.com/loki-gif/voltstop-ai/actions/runs/48997242627) with the corrected run. Three tests exposed an empty menu on a fresh database. Seeding missing menu items after restaurants fixed initialization without overwriting existing entries.
+2. Open **integration → Integration, CDC, consent and security**. GitHub's fresh Ubuntu stack passed **58/58 tests in 67.18 seconds**.
+3. Show **Scan infra**. Six of seven jobs passed. The workflow failed as intended because Trivy enforced the high-severity gate. The 47 high rows cover 11 Debian CVEs with no fixed versions reported. Keep the [remaining findings](SECURITY_FINDINGS.md) visible, including five JavaScript advisories.
+
 ## Phase 9 spot checks · December 12, 2026
 
 Local Windows and Docker Desktop, application revision bdb4d06. The shell returned HTTP 200. All 12 containers reported healthy, seven Prometheus targets were up and the authenticated charger catalog returned MISS then HIT. PostgreSQL showed 96 reservations and 59 visits. The active voltstop_slot had confirmed flush LSN 0/1FDDF00. Debezium connector and task were RUNNING. Group voltstop-audit-v1 was Stable with one member and zero total lag. MongoDB counts were 981 events, 2,759 telemetry documents and 120 tool runs. These are cumulative demo records, not unique drivers or capacity measurements. Reproduce with the script below the [walkthrough](DEMO_SEQUENCE.md). A demo login creates an expiring session.
@@ -39,7 +47,7 @@ Evidence from the local run checkpointed as **bdb4d06d9eac98b2bd44a37c8c8dba63d0
 
 * Phase 3 standalone browser navigation and a user-reported Expo Go launch on one physical device. OS unspecified. Phases 4–5 exported 4.3 MB Hermes bundles for Android (40e2ee984ed2257336d10435e862ca79) and iOS (6e38939a81011f0dd947ce42fbaa4be9). Phase 6 repeated both exports. No full physical journey on both platforms was recorded. The narrow browser screenshot is browser evidence only.
 * Phase 6.1 tested Groq requests and parameter preservation. See [recorded runs](../../SCORING_MATRIX.md#phase-61-verification). Distinguish historical traces from whatever mode is available on stage.
-* Phases 7–8 demonstrated local enforcement. Python dependency remediation, zero Semgrep and pip-audit findings, clean Gitleaks checks, one low Bandit test-marker finding. Trivy backend image gate blocked on 47 high rows across 11 Debian CVEs, zero critical. Five medium JavaScript advisories remain, plus two low Dockerfile findings. Monitoring images outside the backend image gate. Hosted Actions execution pending. Do not claim production clearance.
+* Phases 7–8 demonstrated local enforcement. Python dependency remediation, zero Semgrep and pip-audit findings, clean Gitleaks checks, one low Bandit test-marker finding. Trivy backend image gate blocked on 47 high rows across 11 Debian CVEs, zero critical. Five medium JavaScript advisories remain, plus two low Dockerfile findings. Monitoring images outside the backend image gate. Do not claim production clearance.
 
 ## Screenshot selection
 

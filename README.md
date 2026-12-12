@@ -1,5 +1,11 @@
 # VoltStop AI
 
+## Published release · Phase 10.2
+
+Private repository [loki-gif/voltstop-ai](https://github.com/loki-gif/voltstop-ai) · `master` · [f13770c0423c083883eee487f2f5e74d2d8b826b](https://github.com/loki-gif/voltstop-ai/commit/f13770c0423c083883eee487f2f5e74d2d8b826b)
+
+Fresh installs now seed restaurants before their menu items. The [Phase 10.2 release run](https://github.com/loki-gif/voltstop-ai/actions/runs/48997722869) passed **58/58 hosted integration tests in 67.18 seconds**. **Six of seven jobs passed.** The workflow failed because Trivy blocked the backend image on 47 high-severity findings across 11 Debian CVEs. The high-severity gate remains enforced. See the [job breakdown](SCORING_MATRIX.md#hosted-ci-results) and [unresolved findings](docs/presentation/SECURITY_FINDINGS.md).
+
 **[Final release handoff](docs/presentation/FINAL_HANDOFF.md)** · Start here for the verified demo, fallback slots, service URLs, release limitations and recovery steps.
 
 **Phase 9 handoff** · [Judge walkthrough](docs/presentation/DEMO_SEQUENCE.md) · [Evidence and ten diagrams](docs/presentation/EVIDENCE_PACK.md) · [Scoring matrix](SCORING_MATRIX.md). The [AWS deployment](docs/architecture/DEPLOYMENT_STRATEGY.md) and [utility ERP integration](docs/architecture/LEGACY_INTEGRATION.md) are theoretical designs. The runnable application remains local.
@@ -46,7 +52,7 @@ For debugging, copy an X-Request-ID from the API response and filter the service
 
 ## Phase 7 · Automated review
 
-See [SECURITY.md](SECURITY.md) for the local scan commands, release gates, test isolation and remaining demo risks. The [workflow](.github/workflows/review.yml) runs on master pushes, pull requests targeting master and manual dispatch. It needs no Groq key. See [recorded local results](SCORING_MATRIX.md#phase-7-security-evidence) before publishing.
+See [SECURITY.md](SECURITY.md) for the local scan commands, release gates, test isolation and remaining demo risks. The [workflow](.github/workflows/review.yml) runs on master pushes, pull requests targeting master and manual dispatch. It needs no Groq key. Compare the [recorded local results](SCORING_MATRIX.md#phase-7-security-evidence) with the hosted run above.
 
 The shared backend image now checks dependencies at build time, removes the runtime package installer and starts without Linux capabilities. Rebuild with `docker compose build core` after changing dependency pins. Keep the ignored environment files private. Use only a trusted LAN for Expo. The demo identity selector allows operator access.
 
