@@ -32,6 +32,11 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await click("Order one meal");
   await frame.getByText(/Review simulated order/).waitFor();
+  await frame
+    .getByText(
+      /Charging time left: 36 minutes\. Meal and walks: 31 minutes\. Safety buffer: 5 minutes\./,
+    )
+    .waitFor();
   await click("Confirm order");
   await frame.getByText(/Confirmed · View/).waitFor();
   await click("Charging and dining status");
@@ -41,6 +46,8 @@ try {
   await click("Show tool results");
   const snapshot = JSON.parse((await status.innerText()).split(" ms · ")[1]);
   assert.equal(snapshot.meal, "scheduled");
+  assert.equal(snapshot.remaining, 2160);
+  assert.equal(snapshot.dining_seconds, 1860);
   for (const key of ["remaining", "dining_seconds"]) {
     assert.ok(Number.isFinite(snapshot[key]) && snapshot[key] > 0, key);
   }

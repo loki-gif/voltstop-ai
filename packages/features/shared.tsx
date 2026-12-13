@@ -29,7 +29,7 @@ import {
 } from "../api";
 import { T, s, Button, Hint, lime, ink, edge, muted, amber } from "../ui";
 export const names = ["Planner", "Driver", "Café"];
-export type Context = { journey: Journey; choice?: Choice };
+export type Context = { journey: Journey; choice?: Choice; visitId?: string };
 export type Props = {
   session: Session;
   base: string;
@@ -179,6 +179,11 @@ export function useStop({ base, session, initial, save }: Props) {
   const [feed, setFeed] = useState<Feed>({ visits: [], events: [] });
   const [visitError, setVisitError] = useState("");
   const readId = useRef(0);
+  function selectVisit(visitId: string) {
+    current.current = { ...current.current, visitId };
+    set(current.current);
+    save(current.current);
+  }
   async function sync() {
     const request = ++readId.current;
     try {
@@ -258,7 +263,11 @@ export function useStop({ base, session, initial, save }: Props) {
         !pending.current
       )
         report("Meal no longer fits. Review the alternatives.");
-      current.current = { journey, choice: selection };
+      current.current = {
+        journey,
+        choice: selection,
+        visitId: current.current.visitId,
+      };
       set(current.current);
       save(current.current);
       show(data);
@@ -329,6 +338,7 @@ export function useStop({ base, session, initial, save }: Props) {
           throw Error("Quote expired. Request a new review.");
         }
         const result = await client.confirm(quote.id);
+        selectVisit(result.id);
         success(result);
         void sync();
         review(undefined);
@@ -344,6 +354,7 @@ export function useStop({ base, session, initial, save }: Props) {
   }
   return {
     client,
+    selectVisit,
     feed,
     sync,
     visitError,

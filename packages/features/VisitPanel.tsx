@@ -24,7 +24,7 @@ import {
   dateTime,
 } from "../ui";
 import type { Stop } from "./shared";
-import { Copilot } from "./Copilot";
+import { Copilot, mealStatus, signed } from "./Copilot";
 
 const labels: Record<Action, string> = {
   start: "Start simulated charge",
@@ -133,11 +133,26 @@ function Incidents({ m }: { m: Stop }) {
     </View>
   );
 }
-export function VisitPanel({ m, focus }: { m: Stop; focus?: string }) {
-  const [selected, choose] = useState("");
+function current(v: Visit) {
+  return (
+    !v.closed &&
+    !v.expired &&
+    ["charging", "paused", "completed", "reserved"].includes(v.status)
+  );
+}
+export function selectedVisit(m: Stop) {
   const rows = m.feed.visits;
-  const v = rows.find((row) => row.id === (focus || selected)) ?? rows[0];
-  if (!v)
+  if (m.ctx.visitId) return rows.find((v) => v.id === m.ctx.visitId);
+  return (
+    rows.find((v) => current(v) && v.status !== "reserved") ??
+    rows.find(current)
+  );
+}
+export function VisitPanel({ m, focus }: { m: Stop; focus?: string }) {
+  const [group, expand] = useState("");
+  const rows = m.feed.visits;
+  const v = focus ? rows.find((row) => row.id === focus) : selectedVisit(m);
+  if (!rows.length)
     return (
       <>
         {m.session.identity === "ops" && <Incidents m={m} />}
@@ -151,38 +166,80 @@ export function VisitPanel({ m, focus }: { m: Stop; focus?: string }) {
           <T bold size={18}>
             {m.session.identity === "ops" ? "Demo operations" : "Your visits"}
           </T>
-          {m.session.identity === "ops" && <Incidents m={m} />}
-          <ScrollView horizontal showsHorizontalScrollIndicator>
-            <View style={[s.row, { paddingBottom: 8 }]}>
-              {rows.map((row) => (
-                <Button
-                  key={row.id}
-                  active={row.id === v.id}
-                  onPress={() => choose(row.id)}
-                >
-                  <View style={{ gap: 4 }}>
-                    <T bold size={13}>
-                      {row.charger} · {row.closed ? "departed" : row.status} ·{" "}
-                      {row.id.slice(0, 6)}
-                    </T>
-                    <Hint>
-                      {dateTime(row.arrival)} · {row.driver}
-                      {row.order ? " · " + money(row.order.total) : ""}
-                    </Hint>
-                  </View>
-                </Button>
-              ))}
-            </View>
-          </ScrollView>
+          <View style={s.wrap}>
+            {["Current & upcoming", "Visit history"].map((name) => (
+              <Button
+                key={name}
+                active={name === group}
+                onPress={() => expand(group === name ? "" : name)}
+              >
+                {name}
+              </Button>
+            ))}
+          </View>
+          {v && (
+            <Hint>
+              Selected · {v.charger} · {dateTime(v.arrival)} · {v.driver} ·{" "}
+              {v.id.slice(0, 8)}
+            </Hint>
+          )}
+          {!!group && (
+            <ScrollView horizontal showsHorizontalScrollIndicator>
+              <View style={[s.row, { paddingBottom: 8 }]}>
+                {rows
+                  .filter(
+                    (row) => current(row) === (group === "Current & upcoming"),
+                  )
+                  .map((row) => (
+                    <Button
+                      key={row.id}
+                      active={row.id === v?.id}
+                      onPress={() => {
+                        m.selectVisit(row.id);
+                        expand("");
+                      }}
+                    >
+                      <View style={{ gap: 4 }}>
+                        <T bold size={13}>
+                          {row.charger} ·{" "}
+                          {row.closed
+                            ? "departed"
+                            : row.expired
+                              ? "expired"
+                              : row.status}{" "}
+                          · {row.id.slice(0, 6)}
+                        </T>
+                        <Hint>
+                          {dateTime(row.arrival)} · {row.driver}
+                          {row.order ? " · " + money(row.order.total) : ""}
+                        </Hint>
+                      </View>
+                    </Button>
+                  ))}
+              </View>
+            </ScrollView>
+          )}
         </>
       )}
-      {!focus && <Copilot key={v.id} m={m} visit={v} />}
-      <VisitDetail key={v.id} v={v} m={m} />
+      {v ? (
+        <VisitDetail key={v.id} v={v} m={m} showCopilot={!focus} />
+      ) : (
+        <Hint>Select a visit to view its details.</Hint>
+      )}
+      {!focus && m.session.identity === "ops" && <Incidents m={m} />}
     </View>
   );
 }
 
-function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
+function VisitDetail({
+  v,
+  m,
+  showCopilot,
+}: {
+  v: Visit;
+  m: Stop;
+  showCopilot: boolean;
+}) {
   const wide = useWindowDimensions().width > 850;
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [cart, update] = useState<Record<string, number>>({});
@@ -230,6 +287,7 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
     wait(true);
     try {
       await m.client.command(v.id, pending.cmd, pending.key);
+      if (!admin) m.selectVisit(v.id);
     } catch (e) {
       report(String(e));
     } finally {
@@ -238,6 +296,8 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
       wait(false);
     }
   }
+  const warning = !v.closed && v.conflict;
+  const pickup = !admin && kitchen && v.pickup;
   const control = (action: Action, primary = false) => (
     <Button
       key={action}
@@ -250,6 +310,64 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
   );
   return (
     <View style={{ gap: 14 }}>
+      {warning ? (
+        <View
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[s.card, { borderColor: amber, backgroundColor: "#302719" }]}
+        >
+          <T size={19} bold color={amber}>
+            Schedule conflict
+          </T>
+          {v.prep_delay > 0 && (
+            <T bold>
+              Restaurant preparation delayed by {minutes(v.prep_delay)}
+            </T>
+          )}
+          {(!v.healthy || v.status === "faulted") && (
+            <T>Charger unavailable. Review another port in Planner.</T>
+          )}
+          {o && (
+            <>
+              <T>
+                Charging left · {minutes(v.remaining)} / Meal and walks left ·{" "}
+                {minutes(v.dining_remaining)}
+              </T>
+              <T>
+                Safety buffer · {minutes(v.buffer)} / Safety margin ·{" "}
+                {signed(v.margin)}
+              </T>
+              <T>Extra wait beyond charging · {minutes(v.waiting)}</T>
+              {pickup && (
+                <>
+                  <T bold>
+                    Takeaway recovers {minutes(pickup.recovery)} · Projected
+                    margin {signed(pickup.margin)}
+                  </T>
+                  {control("takeaway", true)}
+                  <Hint>
+                    Review first. Your order stays unchanged until confirmation.
+                  </Hint>
+                </>
+              )}
+            </>
+          )}
+        </View>
+      ) : (
+        !v.closed &&
+        o?.takeaway &&
+        v.dining_remaining > 0 && (
+          <View
+            accessibilityLiveRegion="polite"
+            style={[s.card, { borderColor: mint }]}
+          >
+            <T bold color={mint}>
+              Takeaway confirmed · Schedule fits · Margin {signed(v.margin)}
+            </T>
+          </View>
+        )
+      )}
+      {showCopilot && <Copilot m={m} visit={v} />}
       <View style={[s.card, { gap: 10 }]}>
         <View style={s.row}>
           <Radio size={18} color={lime} />
@@ -261,7 +379,19 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
         <Hint>
           Visit {v.id} · Revision {v.revision}
         </Hint>
-        {reserved && (
+        {v.ended != null && (
+          <Hint>
+            {v.closed
+              ? "Visit clock frozen at departure."
+              : "Charging ended. Simulated idle time continues until Resume journey."}
+          </Hint>
+        )}
+        {v.expired && (
+          <Hint>
+            Reservation expired · Select a current visit or plan another stop.
+          </Hint>
+        )}
+        {reserved && !v.expired && (
           <Hint>
             Start jumps to the reserved arrival in simulation. Order first to
             synchronise your walk and meal.
@@ -271,7 +401,7 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
         {!v.healthy && <T color={amber}>Charger unavailable · Start blocked</T>}
         {admin ? (
           <View style={s.wrap}>
-            {reserved && v.healthy && control("accelerate", true)}
+            {reserved && !v.expired && v.healthy && control("accelerate", true)}
             {active && control("fault")}
             {v.status === "charging" && [control("faster"), control("slower")]}
             {kitchen && control("delay")}
@@ -281,7 +411,7 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
           </View>
         ) : (
           <View style={s.wrap}>
-            {reserved && v.healthy && control("start", true)}
+            {reserved && !v.expired && v.healthy && control("start", true)}
             {active && [
               control(v.status === "paused" ? "resume" : "pause"),
               control("stop"),
@@ -328,10 +458,16 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
           </T>
           <Hint>
             {stamp(Math.ceil(v.remaining / v.speed))} demo countdown ·{" "}
-            {stamp(v.elapsed)} simulated elapsed
+            {stamp(v.elapsed)} total simulated visit (min:sec)
           </Hint>
           <Hint>
-            Idle {minutes(v.idle)} · Overlap saved {minutes(v.saved)}
+            {v.ended != null && (
+              <>
+                Time to charge end {stamp(v.ended)} · Post-charge idle{" "}
+                {stamp(v.idle)} ·{" "}
+              </>
+            )}
+            Overlap saved {minutes(v.saved)}
           </Hint>
           <Hint>
             Target estimate {money(v.estimated_cost)} · Nominal {v.nominal_kw}{" "}
@@ -352,7 +488,7 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
             <>
               <View style={s.spread}>
                 <T bold color={mint}>
-                  {o.status} · {o.takeaway ? "Takeaway" : "Dine in"}
+                  {mealStatus(o)} · {o.takeaway ? "Takeaway" : "Dine in"}
                 </T>
                 <T bold>{money(o.total)}</T>
               </View>
@@ -369,9 +505,13 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
               <Hint>
                 Food ready at +{stamp(o.ready)} · Return at +{stamp(o.back)}
               </Hint>
-              {kitchen && !admin && !o.takeaway && control("takeaway")}
+              {!warning &&
+                kitchen &&
+                !admin &&
+                !o.takeaway &&
+                control("takeaway")}
             </>
-          ) : !admin && (active || reserved) && v.restaurant ? (
+          ) : !admin && !v.expired && (active || reserved) && v.restaurant ? (
             <>
               {menu.map((i) => (
                 <View key={i.id} style={s.spread}>
@@ -433,8 +573,7 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
       {(o || v.conflict || v.suggestions.length > 0) && (
         <View style={s.card}>
           <T bold color={v.conflict ? amber : lime} size={17}>
-            {v.conflict ? "Schedule conflict" : "Stop schedule"} ·{" "}
-            {minutes(v.margin)} margin
+            Stop schedule · {minutes(v.margin)} margin
           </T>
           <Track
             name={"Remaining charge · " + minutes(v.remaining)}
@@ -452,7 +591,7 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
             }
           />
           <Hint>
-            Safety buffer {minutes(v.buffer)} · Forecast extra wait / idle{" "}
+            Safety buffer {minutes(v.buffer)} · Extra wait beyond charging{" "}
             {minutes(v.waiting)}
           </Hint>
           {v.suggestions.map((text) => (
@@ -516,6 +655,13 @@ function VisitDetail({ v, m }: { v: Visit; m: Stop }) {
                 <Hint>
                   {v.charger} · {v.id.slice(0, 8)} · Simulated visit only
                 </Hint>
+                {pending.cmd.action === "takeaway" && v.pickup && (
+                  <T>
+                    Collect instead of dining in · Recover{" "}
+                    {minutes(v.pickup.recovery)} · Projected margin{" "}
+                    {signed(v.pickup.margin)}
+                  </T>
+                )}
                 {pending.cmd.action === "order" && (
                   <T>
                     {v.restaurant} · {take ? "Takeaway" : "Dine in"} ·{" "}

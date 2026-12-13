@@ -121,6 +121,10 @@ export type Visit = {
   budget: number;
   target: number;
   elapsed: number;
+  ended: number | null;
+  expired: boolean;
+  prep_delay: number;
+  pickup: { recovery: number; margin: number } | null;
   remaining: number;
   kw: number;
   kwh: number;

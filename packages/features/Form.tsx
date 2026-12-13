@@ -43,13 +43,28 @@ export function Form({ m }: { m: Stop }) {
     />
   );
   function submit() {
-    const date = new Date(draft.date.replace(" ", "T"));
+    const entered = draft.date.trim();
+    const twelve =
+      /^(\d{4}-\d\d-\d\d) (0?[1-9]|1[0-2]):([0-5]\d)\s*(am|pm)$/i.exec(entered);
+    const normalized = twelve
+      ? twelve[1] +
+        " " +
+        String(
+          (Number(twelve[2]) % 12) +
+            (twelve[4].toLowerCase() === "pm" ? 12 : 0),
+        ).padStart(2, "0") +
+        ":" +
+        twelve[3]
+      : entered;
+    const date = new Date(normalized.replace(" ", "T"));
     if (
       !Number.isFinite(+date) ||
-      local(date.toISOString()) !== draft.date ||
+      local(date.toISOString()) !== normalized ||
       +date <= Date.now()
     )
-      return warn("Use a future local departure, YYYY-MM-DD HH:mm.");
+      return warn(
+        "Enter a future local date and time, YYYY-MM-DD followed by 14:30 or 02:30 PM.",
+      );
     for (const [key, v] of Object.entries(draft))
       if (
         !["date", "tags"].includes(key) &&
@@ -102,6 +117,7 @@ export function Form({ m }: { m: Stop }) {
         <Hint>Seeded</Hint>
       </View>
       {field("Local departure · YYYY-MM-DD HH:mm", "date")}
+      <T size={13}>Local time · 09:00 AM or 21:00</T>
       <View style={s.line} />
       <View style={s.spread}>
         <View style={s.row}>

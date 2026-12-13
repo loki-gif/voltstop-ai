@@ -1,8 +1,28 @@
 # VoltStop AI · Presenter evidence
 
+## Manual visit and local regressions
+
+**User-verified journey · December 12.** Visit `2a892c25-8f55-4603-a366-3a67767b7c4f` completed planning, Groq booking and meal proposals, separate confirmations, prep delay, fallback, takeaway, charging and departure. The simulated charge moved from 20% to 80% (36 kWh, ₹720) with a ₹250 simulated meal.
+
+**Clock evidence.** The stored visit ended charging at 2,160 simulated seconds and closed at 4,902. That is 36:00 to charge end plus 45:42 idle, or 81:42 total. The earlier 44-minute reading included eight minutes of idle at that point. At 36× the clock continues until departure. No historical values were rewritten.
+
+**Provider evidence.** Trace `9211b6ca-926b-4e29-92a2-50ab804dddb1` recorded `provider_error` and an empty provider failure list. Deterministic conflict, alternatives and change proposal tools succeeded. Neither a 429 nor a specific underlying cause was recorded. New fallback logging includes the exception class and execution ID without payloads. The model and retry limits are unchanged.
+
 **The product question** — Can a driver finish lunch before the car is ready? Python checks both walks, preparation, dining and a safety buffer against the charging window. Equality fits. A delay changes advice and leaves the decision with the driver.
 
 [Demo script](DEMO_SEQUENCE.md) · [Full verification record](../../SCORING_MATRIX.md) · [Security detail](../../SECURITY.md)
+
+### December 13 local rerun · based on ffb4cc1
+
+The screenshots below show a separate automated simulated visit. The browser scenario also uses pause, resume and a faster ETA, so its timing differs from the manual visit.
+
+[Café delay](meal-delay.png) · [Driver after confirmation](meal-resolved.png) · [Frozen visit](visit-frozen.png) · [Narrow browser summary](departure-mobile.png)
+
+* Backend checks in the setup container passed Ruff format and lint, mypy and 60 tests in 70.64 s with an offline test BFF. Concurrent claims returned 201 and 409. WAL event `voltstop.public.chargers:0:83` at LSN 36245320 matched the authenticated socket. Departure tests checked that elapsed, charge end, idle, cost and savings stayed frozen.
+* TypeScript, ESLint, two source UI tests and independent Planner, Driver, Café and shell builds passed. Planner retained the chunk-size warning. Expo exported 4.3 MB Hermes bundles for Android and iOS. LAN API and authenticated socket passed from the laptop. No new physical-phone run.
+* Run `node verify.mjs`, `node verify-copilot.mjs` and `node verify-visit.mjs` sequentially on an idle local demo stack. Chrome verified standalone screens, competition for a slot, explicit confirmations, one Copilot across visit switches and repeated updates, local AM/PM validation, the independent warning, confirmed recovery and completed stop.
+* Restored live BFF traces showed successful Groq booking, order and charging tools. The proposed meal used the Core preview of 31 minutes including walks, with 36 minutes of charging and a five-minute buffer. The six-minute delay produced one minute of extra wait and a six-minute safety deficit. Confirming takeaway recovered 15 minutes and gave a nine-minute margin.
+* A separate rerun of the delay prompt recorded a sanitized ValueError and deterministic fallback. The three fallback tools succeeded. There was no recorded HTTP failure. This does not establish the cause of the earlier trace. All 12 containers were healthy and seven Prometheus targets were up. Hosted CI below predates these local changes.
 
 ## Phase 10.2 · Show the hosted release
 

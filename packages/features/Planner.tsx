@@ -1,6 +1,6 @@
 import React from "react";
 import { Copilot } from "./Copilot";
-import { VisitPanel } from "./VisitPanel";
+import { VisitPanel, selectedVisit } from "./VisitPanel";
 import { View, useWindowDimensions } from "react-native";
 import { Form } from "./Form";
 import { Book, Meals, Ports, Summary, Timeline } from "./Cards";
@@ -26,14 +26,10 @@ export default function Planner(props: Props) {
   const summary = p && <Summary p={p} />;
   return (
     <Screen model={m} title="Smart Stop Planner">
-      <Copilot
-        m={m}
-        visit={
-          m.feed.visits.find((v) => v.id === m.booked?.id) ??
-          m.feed.visits.find((v) => !v.closed)
-        }
-      />
-      {m.booked && <VisitPanel m={m} focus={m.booked.id} />}
+      <Copilot m={m} visit={selectedVisit(m)} />
+      {m.booked && m.ctx.visitId === m.booked.id && (
+        <VisitPanel m={m} focus={m.booked.id} />
+      )}
       {w >= 1100 ? (
         <View style={{ flexDirection: "row", gap: 20 }}>
           <View style={{ width: "25%", minWidth: 288, gap: 18 }}>

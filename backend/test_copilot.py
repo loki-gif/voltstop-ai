@@ -137,14 +137,24 @@ def test_copilot_flow():
         and c.get(path).json()["confirmation"] == "confirmed"
     )
     a, path = ask("Order one meal", vid)
+    assert "Charging time left: 36 minutes" in a["answer"]
+    assert "Meal and walks: 31 minutes" in a["answer"]
+    assert "Safety buffer: 5 minutes" in a["answer"]
     assert a["proposal"]["total"] == 25000
     assert view(c, vid)["order"] is None
     assert decide(path).status_code == 200
     assert view(c, vid)["order"]["total"] == 25000
+    duplicate, _ = ask("Order one meal", vid)
+    assert not duplicate["proposal"] and "already has" in duplicate["answer"]
     ops = login("ops")
     act(ops, vid, "delay")
     a, path = ask("Explain the delay and suggest takeaway", vid)
     assert "Expected extra wait" in a["answer"]
+    assert "Current meal and walks: 37 minutes" in a["answer"]
+    assert "Extra wait beyond charging: 1 minute" in a["answer"]
+    assert "Safety deficit: 6 minutes" in a["answer"]
+    assert "Takeaway recovers 15 minutes" in a["answer"]
+    assert "Safety margin: 9 minutes" in a["answer"]
     assert a["visit"]["margin"] == -360 and a["proposal"]["margin"] == 540
     act(ops, vid, "delay")
     assert decide(path).status_code == 409
@@ -153,3 +163,11 @@ def test_copilot_flow():
     assert decide(path).status_code == 200
     assert view(c, vid)["order"]["takeaway"]
     print("Confirmed trace", path, "visit", vid)
+
+
+def test_duration_preserves_seconds():
+    from copilot import duration
+
+    assert duration(2220) == "37 minutes"
+    assert duration(61) == "1 minute 1 second"
+    assert duration(0) == "0 minutes"

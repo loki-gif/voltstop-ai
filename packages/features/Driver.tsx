@@ -1,30 +1,32 @@
-import React from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 import { Props, Screen, useStop } from "./shared";
-import { s, T, Hint, dateTime, time, lime } from "../ui";
+import { s, T, Hint, dateTime, time, lime, Button } from "../ui";
 import { Ports, Book } from "./Cards";
 import { VisitPanel } from "./VisitPanel";
 export default function Driver(props: Props) {
   const m = useStop(props);
+  const [history, expand] = useState(false);
   return (
     <Screen model={m} title="Driver dashboard">
       <VisitPanel m={m} />
       <View style={s.card}>
-        <T size={18} bold>
-          Reservation history
-        </T>
+        <Button active={history} onPress={() => expand(!history)}>
+          Reservation history ({m.history.length})
+        </Button>
         {!m.history.length && <Hint>No reservations yet.</Hint>}
-        {m.history.map((b) => (
-          <View style={s.spread} key={b.id}>
-            <T bold color={lime}>
-              {b.charger}
-            </T>
-            <Hint>
-              {dateTime(b.start_at)} – {time(b.end_at)}
-            </Hint>
-            <Hint>{b.id.slice(0, 8)}</Hint>
-          </View>
-        ))}
+        {history &&
+          m.history.map((b) => (
+            <View style={s.spread} key={b.id}>
+              <T bold color={lime}>
+                {b.charger}
+              </T>
+              <Hint>
+                {dateTime(b.start_at)} – {time(b.end_at)}
+              </Hint>
+              <Hint>{b.id.slice(0, 8)}</Hint>
+            </View>
+          ))}
       </View>
       <View style={s.card}>
         <T bold>

@@ -166,13 +166,28 @@ def snapshot(r):
     dining = max(0, o["back"] - t) if o else 0
     margin = remaining - dining - (j["buffer_seconds"] if dining else 0)
     conflict = margin < 0 or not r["healthy"] or s["status"] == "faulted"
+    delay = max(0, o["ready"] - o["out"] - o["prep"]) if o else 0
+    alternative = None
+    if (
+        o
+        and not o["takeaway"]
+        and o["status"] in ("scheduled", "preparing")
+        and not s.get("closed")
+    ):
+        pickup = dict(o, takeaway=True)
+        schedule(pickup)
+        left = max(0, pickup["back"] - t)
+        alternative = dict(
+            recovery=dining - left,
+            margin=remaining - left - (j["buffer_seconds"] if left else 0),
+        )
     suggestions = []
     if not r["healthy"] or s["status"] == "faulted":
         suggestions.append(
             "Charging interrupted or unavailable. Review another healthy port in Planner."
         )
     if dining and margin < 0:
-        if not o["takeaway"] and t < o["dining"]:
+        if alternative and alternative["recovery"]:
             suggestions.append(
                 "Switch to takeaway to save " + str(o["dine"] // 60) + " min."
             )
@@ -195,6 +210,10 @@ def snapshot(r):
         driver=r["driver"],
         charger=r["charger"],
         arrival=r["start_at"].isoformat(),
+        expired=s["status"] == "reserved" and r["wall"] >= r["end_at"].timestamp(),
+        prep_delay=delay,
+        pickup=alternative,
+        ended=s.get("ended"),
         healthy=r["healthy"],
         revision=r["revision"],
         status=s["status"],
@@ -238,10 +257,8 @@ def menu(db, r):
 
 def place_order(db, r, cmd, t):
     s = r["state"]
-    check(
-        not s["order"] and s["status"] in ("reserved", "charging", "paused"),
-        "order unavailable",
-    )
+    check(not s["order"], "This visit already has a simulated food order.")
+    check(s["status"] in ("reserved", "charging", "paused"), "order unavailable")
     items = [
         dict(item, qty=cmd.cart[item["id"]])
         for item in menu(db, r)

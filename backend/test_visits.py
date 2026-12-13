@@ -125,5 +125,27 @@ def test_automatic_finish():
         sleep(1)
     assert (v["battery"], v["kwh"], v["cost"], v["remaining"]) == (80, 36, 72000, 0)
     assert v["idle"] > 0 and v["order"]["status"] == "returned" and v["saved"] == 1860
-    assert act(c, vid, "leave")["closed"]
+    frozen = act(c, vid, "leave")
+    assert frozen["closed"]
+    sleep(0.2)
+    after = view(c, vid)
+    for field in ("elapsed", "idle", "ended", "cost", "saved"):
+        assert after[field] == frozen[field]
+    assert after["elapsed"] == after["ended"] + after["idle"]
     print("completed", vid, v["battery"], v["kwh"], v["saved"])
+
+
+def test_delay_projection_and_duplicate_order():
+    c, vid = book()
+    cart = dict(cart={"Garden-meal": 1}, total_paise=25000)
+    act(c, vid, "order", **cart)
+    duplicate = act(c, vid, "order", 409, **cart)
+    assert "already has" in duplicate["detail"]
+    v = act(login("ops"), vid, "delay")
+    assert (v["prep_delay"], v["dining_remaining"], v["buffer"]) == (360, 2220, 300)
+    assert (v["waiting"], v["margin"]) == (60, -360)
+    assert v["pickup"] == {"recovery": 900, "margin": 540}
+    assert not view(c, vid)["order"]["takeaway"]
+    resolved = act(c, vid, "takeaway")
+    assert resolved["margin"] == 540 and not resolved["conflict"]
+    assert resolved["pickup"] is None

@@ -389,6 +389,16 @@ def core(req: Request):
     return send
 
 
+def duration(seconds: int) -> str:
+    minutes, rest = divmod(abs(seconds), 60)
+    parts = []
+    if minutes or not rest:
+        parts.append(f"{minutes} minute" + ("" if minutes == 1 else "s"))
+    if rest:
+        parts.append(f"{rest} second" + ("" if rest == 1 else "s"))
+    return ("-" if seconds < 0 else "") + " ".join(parts)
+
+
 class Agent:
     def __init__(self, q: Question, send: Callable, user: str):
         self.send = send
@@ -405,6 +415,7 @@ class Agent:
         self.plan: dict = {}
         self.preview: dict = {}
         self.visit: dict = {}
+        self.projected: dict = {}
         self.proposal: dict = {}
         self.items: list = []
         self.note = ""
@@ -422,6 +433,9 @@ class Agent:
                         v["id"] == str(self.q.visit_id)
                         if self.q.visit_id
                         else not v["closed"]
+                        and not v.get("expired")
+                        and v["status"]
+                        in ("charging", "paused", "reserved", "completed")
                     )
                 ),
                 {},
@@ -526,6 +540,10 @@ class Agent:
         v = self.current()
         path = "/visits/" + v["id"]
         if name in ("menu", "propose_order"):
+            if name == "propose_order" and v["order"]:
+                raise HTTPException(
+                    409, "This visit already has a simulated food order."
+                )
             self.items = self.send(path + "/menu")
             if name == "menu":
                 self.note = "Choose a meal or tea from your booked restaurant to request a proposal."
@@ -568,6 +586,7 @@ class Agent:
                 "advice": v["suggestions"],
             }
         projected = self.send(path + "/preview", cmd)
+        self.projected = projected
         order = projected["order"]
         self.proposal = dict(
             kind=cmd["action"],
@@ -580,12 +599,18 @@ class Agent:
             takeaway=order["takeaway"],
         )
         self.note = " ".join(
-            v["suggestions"]
+            projected["suggestions"]
             + [
                 "Review the simulated meal proposal. No payment or restaurant transaction will occur."
             ]
         )
-        return {"margin": projected["margin"], "total": order["total"]}
+        return {
+            "margin": projected["margin"],
+            "total": order["total"],
+            "dining_seconds": projected["dining_remaining"],
+            "remaining": projected["remaining"],
+            "waiting": projected["waiting"],
+        }
 
     def run(self, name, args, limit):
         if len(self.trace) >= limit:
@@ -625,15 +650,37 @@ class Agent:
             entry["duration_ms"] = round((monotonic() - start) * 1000)
 
     def explain(self):
-        if self.visit and (not self.note or self.proposal):
-            v = self.visit
-            if v["conflict"] or self.proposal:
-                advice = self.note or " ".join(v["suggestions"])
-                return (
-                    f"{v['remaining']} s of charging remain. Dining and walking need "
-                    f"{v['dining_remaining']} s before the {v['buffer']} s buffer. "
-                    f"Expected extra wait is {v['waiting']} s. {advice}"
+        meal_proposal = self.proposal.get("kind") in ("order", "takeaway")
+        if self.visit and (
+            meal_proposal
+            or (self.visit["conflict"] and not self.note and not self.proposal)
+        ):
+            v = self.projected if meal_proposal else self.visit
+            if not v:
+                return "The proposed schedule is unavailable. Refresh the visit."
+            text = "Proposed schedule. " if meal_proposal else "Current schedule. "
+            if self.proposal.get("kind") == "takeaway":
+                current = self.visit
+                text = (
+                    f"Current meal and walks: {duration(current['dining_remaining'])}. "
+                    f"Extra wait beyond charging: {duration(current['waiting'])}. "
+                    f"Safety deficit: {duration(max(0, -current['margin']))}. " + text
                 )
+            text += (
+                f"Charging time left: {duration(v['remaining'])}. "
+                f"Meal and walks: {duration(v['dining_remaining'])}. "
+                f"Safety buffer: {duration(v['buffer'])}. "
+                f"Expected extra wait: {duration(v['waiting'])}. "
+            )
+            if v["margin"] < 0:
+                text += f"Safety deficit: {duration(-v['margin'])}. "
+            else:
+                text += f"Safety margin: {duration(v['margin'])}. "
+            if self.proposal.get("kind") == "takeaway" and self.visit.get("pickup"):
+                text += (
+                    f"Takeaway recovers {duration(self.visit['pickup']['recovery'])}. "
+                )
+            return text + (self.note or " ".join(v["suggestions"]))
         if self.note:
             return self.note
         if self.visit:
@@ -721,8 +768,14 @@ def orchestrate(agent: Agent, cfg, provider):
             IndexError,
             OverflowError,
             AttributeError,
-        ):
+        ) as error:
             reason = "provider_error"
+            obs.log(
+                "provider_fallback",
+                severity="WARN",
+                execution=getattr(provider, "execution", ""),
+                error=error,
+            )
         # Keep the call budget across failover, discard partial model choices.
         agent.reset()
     for name, args in local(agent.q.message):

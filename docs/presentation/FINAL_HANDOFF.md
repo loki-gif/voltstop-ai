@@ -1,6 +1,13 @@
 # VoltStop AI · Final handoff
 
-**December 12, 2026 · Windows PowerShell · Phase 10.2**
+**December 13, 2026 · Windows PowerShell · Local rehearsal**
+
+**Use the local build for the corrected screens.** The published Phase 10.2 run below predates these changes. See [manual results and local evidence](EVIDENCE_PACK.md#manual-visit-and-local-regressions).
+
+1. Enter a future local departure such as `2026-12-14 09:00 AM` or `2026-12-14 09:00`. Recheck availability. Match the short visit ID on Driver, Café and the separate Operator window using **Current & upcoming**. **Visit history** opens older stops without deleting them.
+2. Order Garden thali before charging. Delay prep once as Operator. Leave Copilot collapsed and show the amber warning. The 37-minute meal and walks overrun a 36-minute charge by **one minute**. With five minutes of safety buffer the margin is **−6 minutes**.
+3. Select **Switch to takeaway** to review the 15-minute recovery. Nothing changes until **Confirm action**. Point out the new **+9 minute** margin. Earlier Copilot assessments remain in the conversation.
+4. Start charging. At 36×, each second after charge completion adds 36 simulated seconds of idle time. Confirm **Resume journey** after returning to freeze the total visit clock.
 
 Private repository [loki-gif/voltstop-ai](https://github.com/loki-gif/voltstop-ai) · `master` · [f13770c0423c083883eee487f2f5e74d2d8b826b](https://github.com/loki-gif/voltstop-ai/commit/f13770c0423c083883eee487f2f5e74d2d8b826b)
 
@@ -43,7 +50,7 @@ npx.cmd expo start --lan --port 8081
 | 3:30 | With the port idle run `node monitoring/verify.mjs` on a fresh synthetic booking. Watch Prometheus fire, Alertmanager receive and Operator record firing then resolved. The command resets the simulated fault. |
 | 4:20 | Use [evidence and diagrams 1–10](EVIDENCE_PACK.md#diagram-inventory). Show the security gate, then explain single-writer failover and lost SOAP receipts. AWS and ERP are designs only. |
 
-**Safe retake.** The 09:00, 11:00 and 13:00 departures on December 14 were available during verification. Recheck before confirmation. Use a different unused future time for every retake. On a fault, select the matching visit as Operator and confirm Reset demo controls. It restores port health and preserves history. Finish an active session before starting another. Never delete claims, regenerate existing secrets or remove volumes.
+**Safe retake.** A December 13 planner check found December 14 departures at 09:00, 13:00 and 14:00 IST available for A60. Skip 11:00 because the 11:45 arrival overlaps an existing booking. Recheck before confirmation. Use a different unused future time for every retake. On a fault, select the matching visit as Operator and confirm Reset demo controls. It restores port health and preserves history. Finish an active session before starting another. Never delete claims, regenerate existing secrets or remove volumes.
 
 ## Evidence at the terminal
 

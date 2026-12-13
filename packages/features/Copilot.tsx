@@ -19,6 +19,11 @@ import {
 import type { Stop } from "./shared";
 import { Timeline } from "./Cards";
 
+export const signed = (s: number) =>
+  (s > 0 ? "+" : "") + (s % 60 === 0 ? minutes(s) : s + " sec");
+export const mealStatus = (o: Visit["order"]) =>
+  o?.takeaway && o.status === "eaten" ? "collected" : (o?.status ?? "No order");
+
 function Recommendation({ reply, m }: { reply: Reply; m: Stop }) {
   const p = reply.preview;
   if (!p) return null;
@@ -90,9 +95,7 @@ function Recommendation({ reply, m }: { reply: Reply; m: Stop }) {
   );
 }
 
-export function Copilot({ m, visit: selected }: { m: Stop; visit?: Visit }) {
-  const [target, setTarget] = useState<string>();
-  const visit = target ? m.feed.visits.find((v) => v.id === target) : selected;
+export function Copilot({ m, visit }: { m: Stop; visit?: Visit }) {
   const [details, showDetails] = useState(false);
   const [open, toggle] = useState(false),
     [input, type] = useState(""),
@@ -106,7 +109,6 @@ export function Copilot({ m, visit: selected }: { m: Stop; visit?: Visit }) {
   const journeyKey = JSON.stringify(m.ctx.journey);
   useEffect(() => {
     setTurns([]);
-    setTarget(undefined);
   }, [journeyKey]);
   useEffect(() => {
     if (open)
@@ -143,7 +145,7 @@ export function Copilot({ m, visit: selected }: { m: Stop; visit?: Visit }) {
       const result = await m.client.ask(
         question,
         reply?.journey ?? m.ctx.journey,
-        target ?? visit?.id,
+        visit?.id ?? m.ctx.visitId,
       );
       setTurns((prev) => [...prev.slice(-3), { question, reply: result }]);
       type("");
@@ -165,14 +167,22 @@ export function Copilot({ m, visit: selected }: { m: Stop; visit?: Visit }) {
     void run(async () => {
       try {
         const result = await m.client.decide(t._id, yes);
-        if (result.visit) setTarget(result.visit);
+        if (result.visit) {
+          m.selectVisit(result.visit);
+        }
       } finally {
         await m.sync();
         await refresh();
       }
     });
   }
-  const pending = t?.confirmation === "pending";
+  const superseded =
+    t?.confirmation === "pending" &&
+    a &&
+    a.kind !== "booking" &&
+    (reply?.visit?.id !== visit?.id ||
+      reply?.visit?.revision !== visit?.revision);
+  const pending = t?.confirmation === "pending" && !superseded;
   return (
     <View style={s.card}>
       <View style={[s.spread, { flexWrap: "wrap" }]}>
@@ -195,13 +205,12 @@ export function Copilot({ m, visit: selected }: { m: Stop; visit?: Visit }) {
           {visit && (
             <View style={{ gap: 5 }}>
               <T color={visit.conflict || !visit.healthy ? amber : mint} bold>
-                {visit.charger} · {visit.status} ·{" "}
-                {visit.order?.status ?? "No order"} · {minutes(visit.remaining)}{" "}
-                charge left
+                {visit.charger} · {visit.status} · {mealStatus(visit.order)} ·{" "}
+                {minutes(visit.remaining)} charge left
               </T>
               <T>
-                {visit.restaurant} · {minutes(visit.dining_remaining)} dining
-                left · {minutes(visit.margin)} margin
+                {visit.restaurant} · {minutes(visit.dining_remaining)} meal and
+                walks left · {signed(visit.margin)} margin
               </T>
               {visit.suggestions.map((x) => (
                 <T key={x} color={amber}>
@@ -213,16 +222,43 @@ export function Copilot({ m, visit: selected }: { m: Stop; visit?: Visit }) {
           {turns.map(({ question, reply: r }) => (
             <View key={r.trace._id} style={{ gap: 6 }}>
               <T color={mint}>{question}</T>
+              {r.visit &&
+                visit &&
+                r.visit.id === visit.id &&
+                r.visit.revision !== visit.revision && (
+                  <Hint>Earlier assessment · before the visit changed</Hint>
+                )}
               <T>{r.answer}</T>
             </View>
           ))}
+          {visit?.order && turns.length > 0 && (
+            <View accessibilityLiveRegion="polite">
+              <T bold color={visit.conflict ? amber : mint}>
+                Current visit ·{" "}
+                {visit.order.takeaway
+                  ? "Takeaway confirmed"
+                  : "Dine-in confirmed"}{" "}
+                · {mealStatus(visit.order)}
+              </T>
+              {!visit.closed && (
+                <T>
+                  {visit.conflict ? "Conflict remains" : "Schedule fits"} ·
+                  Margin {signed(visit.margin)} · Extra wait{" "}
+                  {minutes(visit.waiting)}
+                </T>
+              )}
+            </View>
+          )}
           {reply && t && (
             <>
               <Hint>
                 {t.mode === "llm"
                   ? "LLM tool selection · " + t.model
                   : "Deterministic · no LLM output"}{" "}
-                {t.error ?? ""} · {t.confirmation}
+                {t.error ?? ""} ·{" "}
+                {superseded
+                  ? "Earlier proposal · visit changed"
+                  : t.confirmation}
               </Hint>
               <Recommendation reply={reply} m={m} />
               {reply.menu.map((i) => (
@@ -248,7 +284,8 @@ export function Copilot({ m, visit: selected }: { m: Stop; visit?: Visit }) {
                     <T>
                       {reply.visit?.charger} · {reply.visit?.restaurant} ·{" "}
                       {a.takeaway ? "Takeaway" : "Dine in"} · {money(a.total)} ·{" "}
-                      {minutes(a.margin ?? 0)} projected margin
+                      {a.margin !== undefined &&
+                        signed(a.margin) + " projected margin"}
                     </T>
                   )}
                   <View style={s.wrap}>
