@@ -1,3 +1,5 @@
+import { Staff, useRenew } from "../../packages/features/Account";
+import { account } from "../../packages/api/account";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Header, Login, Context, names } from "../../packages/features/shared";
@@ -14,14 +16,26 @@ function Shell() {
   const [version, retry] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const ctx = useRef<Context>({ journey: defaultJourney() });
-  function logout() {
+  function clear() {
     enter(undefined);
     select(0);
     ctx.current = { journey: defaultJourney() };
   }
+  useRenew(location.origin, session, enter, clear);
+  async function logout() {
+    if (session?.sid) {
+      try {
+        await account(location.origin, "/auth/logout", {}, session.token);
+      } catch {
+        globalThis.alert("Sign out failed. Reconnect and try again.");
+        return;
+      }
+    }
+    clear();
+  }
   const origin = origins[index];
   useEffect(() => {
-    if (!session) return;
+    if (!session || (session.role && session.role !== "driver")) return;
     fail(false);
     const timer = setTimeout(() => fail(true), 12000);
     function handle(e: MessageEvent) {
@@ -35,7 +49,18 @@ function Shell() {
         clearTimeout(timer);
         fail(false);
         frame.current.contentWindow?.postMessage(
-          { type: "init", session, initial: ctx.current },
+          {
+            type: "init",
+            session: session?.sid
+              ? {
+                  identity: session.identity,
+                  sid: session.sid,
+                  token: "cookie:" + session.sid,
+                  role: session.role,
+                }
+              : session,
+            initial: ctx.current,
+          },
           origin,
         );
       } else if (
@@ -50,12 +75,18 @@ function Shell() {
       clearTimeout(timer);
       window.removeEventListener("message", handle);
     };
-  }, [session, origin, version]);
+  }, [session?.token, origin, version]);
+  if (session?.role && session.role !== "driver")
+    return <Staff session={session} base={location.origin} logout={logout} />;
   if (!session) return <Login base={location.origin} enter={enter} />;
   const props = { session, index, select, logout };
   return (
     <>
-      <Header {...props} />
+      <Header
+        base={location.origin}
+        rename={(name) => enter({ ...session, name })}
+        {...props}
+      />
       {failed && (
         <div style={{ padding: 26, color: "white" }}>
           {names[index]} unavailable.{" "}

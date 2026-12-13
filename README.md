@@ -1,5 +1,12 @@
 # VoltStop AI
 
+## Local Phase 11.1 · Accounts
+
+[Upgrade, API, roles and recovery](docs/architecture/PHASE_11_AUTH.md) · [Local test evidence](docs/presentation/PHASE_11_EVIDENCE.md)
+
+Run migration 004 before starting the updated stack. At http://127.0.0.1:5173 register a driver or sign in. The separate Demo access section retains Asha, Ravi and Operator for development. Personal mobile login requires a trusted HTTPS BFF. The LAN HTTP endpoint remains demo-only. The published release notes below describe the earlier checkpoint.
+
+
 ## Published release · Phase 10.2
 
 Private repository [loki-gif/voltstop-ai](https://github.com/loki-gif/voltstop-ai) · `master` · [f13770c0423c083883eee487f2f5e74d2d8b826b](https://github.com/loki-gif/voltstop-ai/commit/f13770c0423c083883eee487f2f5e74d2d8b826b)

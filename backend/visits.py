@@ -49,7 +49,7 @@ def ensure_role(db, user):
     )
 
 
-BASE = """SELECT r.id,r.driver,r.charger,r.start_at,r.end_at,p.plan,p.quote,j.inputs,c.healthy,
+BASE = """SELECT r.id,r.driver,r.charger,c.station,r.start_at,r.end_at,p.plan,p.quote,j.inputs,c.healthy,
  v.state,coalesce(v.revision,0) revision,extract(epoch FROM clock_timestamp())::float8 wall
  FROM reservations r JOIN proposals p ON p.id=r.proposal JOIN plans j ON j.id=p.plan
  JOIN chargers c ON c.id=r.charger LEFT JOIN visits v ON v.id=r.id """
@@ -326,12 +326,27 @@ def persist(db, r, events):
         )
 
 
-def command(db, vid, user, key, cmd):
-    op = ensure_role(db, user)
+def command(db, vid, user, key, cmd, staff=None):
+    op = staff is not None or ensure_role(db, user)
     a = cmd.action
     if (a in OPS) != op:
         raise HTTPException(403, "role")
     r = read(db, vid)
+    seeded = r["driver"] in ("asha", "ravi")
+    if staff:
+        allowed = (
+            staff["role"] == "cafe"
+            and a in ("ready", "delay")
+            and staff["scope"] == (r["quote"]["food"] or {}).get("restaurant")
+        ) or (
+            staff["role"] == "operator"
+            and a in ("slower", "faster", "reset", "fault")
+            and staff["scope"] == r["station"]
+        )
+        if seeded or not allowed:
+            raise HTTPException(403, "scope")
+    elif op and not seeded:
+        raise HTTPException(404, "visit")
     if not op and r["driver"] != user:
         raise HTTPException(404, "visit")
     payload = dict(visit=str(vid), **cmd.model_dump())
@@ -449,7 +464,7 @@ def command(db, vid, user, key, cmd):
 
 def all_visits(db, user):
     op = ensure_role(db, user)
-    where = "" if op else " WHERE r.driver=%s"
+    where = " WHERE r.driver IN ('asha','ravi')" if op else " WHERE r.driver=%s"
     rows = db.execute(
         BASE
         + where
@@ -469,7 +484,7 @@ def all_visits(db, user):
         result.append(snapshot(r))
     recent = db.execute(
         """SELECT id,visit,revision,kind,at_time FROM visit_events
-           WHERE %s OR driver=%s ORDER BY at_time DESC LIMIT 30""",
+           WHERE (%s AND driver IN ('asha','ravi')) OR driver=%s ORDER BY at_time DESC LIMIT 30""",
         (op, user),
     ).fetchall()
     return {"visits": result, "events": recent}

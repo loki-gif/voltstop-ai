@@ -1,5 +1,13 @@
 export type User = "asha" | "ravi" | "ops";
-export type Session = { identity: User; token: string };
+import { authHeaders } from "./account";
+export type Session = {
+  identity: string;
+  token: string;
+  sid?: string;
+  role?: "driver" | "operator" | "administrator" | "cafe";
+  name?: string;
+  scope?: string;
+};
 export type Journey = {
   origin: "Oak";
   destination: "Bay";
@@ -221,7 +229,7 @@ export function api(base: string, token = "") {
         method: data ? "POST" : "GET",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: "Bearer " + token } : {}),
+          ...(token ? await authHeaders(base, token, !!data) : {}),
           ...(key ? { "Idempotency-Key": key } : {}),
         },
         body: data ? JSON.stringify(data) : undefined,

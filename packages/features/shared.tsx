@@ -1,4 +1,5 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Credentials, ProfileButton } from "./Account";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -45,12 +46,14 @@ export function Login({
   enter: (v: Session) => void;
 }) {
   const [error, set] = useState("");
+  const [demo, showDemo] = useState(false);
   const [user, select] = useState<User>("asha");
   const [busy, wait] = useState(false);
   return (
-    <View
-      style={{
-        flex: 1,
+    <ScrollView
+      style={{ backgroundColor: ink }}
+      contentContainerStyle={{
+        flexGrow: 1,
         backgroundColor: ink,
         alignItems: "center",
         justifyContent: "center",
@@ -58,43 +61,49 @@ export function Login({
       }}
     >
       <View
-        style={[s.card, { maxWidth: 460, width: "100%", padding: 28, gap: 24 }]}
+        style={[s.card, { maxWidth: 460, width: "100%", padding: 24, gap: 14 }]}
       >
         <Brand />
         <T bold size={32}>
           Recharge your vehicle.{"\n"}Refresh yourself.{"\n"}Resume your
           journey.
         </T>
-        <Hint>Choose a local demo identity</Hint>
-        <View style={s.wrap}>
-          {(["asha", "ravi", "ops"] as const).map((v) => (
-            <Button key={v} onPress={() => select(v)} active={user === v}>
-              {v === "ops" ? "Operator" : v === "asha" ? "Asha" : "Ravi"}
+        <Credentials {...{ base, enter, showDemo }} />
+        {demo && (
+          <>
+            <View style={s.line} />
+            <Hint>Demo access · choose a local demo identity</Hint>
+            <View style={s.wrap}>
+              {(["asha", "ravi", "ops"] as const).map((v) => (
+                <Button key={v} onPress={() => select(v)} active={user === v}>
+                  {v === "ops" ? "Operator" : v === "asha" ? "Asha" : "Ravi"}
+                </Button>
+              ))}
+            </View>
+            {!!error && <T color={amber}>{error}</T>}
+            <Button
+              primary
+              disabled={busy}
+              onPress={async () => {
+                wait(true);
+                try {
+                  enter(await api(base).login(user));
+                } catch {
+                  set("Cannot reach the BFF. Check the server address.");
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              <T bold color={ink}>
+                {busy ? "Connecting…" : "Open planner"}
+              </T>
+              <ArrowRight size={17} color={ink} />
             </Button>
-          ))}
-        </View>
-        {!!error && <T color={amber}>{error}</T>}
-        <Button
-          primary
-          disabled={busy}
-          onPress={async () => {
-            wait(true);
-            try {
-              enter(await api(base).login(user));
-            } catch {
-              set("Cannot reach the BFF. Check the server address.");
-            } finally {
-              wait(false);
-            }
-          }}
-        >
-          <T bold color={ink}>
-            {busy ? "Connecting…" : "Open planner"}
-          </T>
-          <ArrowRight size={17} color={ink} />
-        </Button>
+          </>
+        )}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 export function Header({
@@ -103,12 +112,16 @@ export function Header({
   logout,
   session,
   bottom = false,
+  base,
+  rename,
 }: {
   index: number;
   select?: (i: number) => void;
   logout: () => void;
   session: Session;
   bottom?: boolean;
+  base?: string;
+  rename?: (name: string) => void;
 }) {
   const small = useWindowDimensions().width < 760;
   const nav = (
@@ -151,8 +164,15 @@ export function Header({
         <>
           <Brand />
           {!small && select && nav}
+          {base && rename && session.sid && (
+            <ProfileButton {...{ base, rename, session }} />
+          )}
           <Button label="Sign out" onPress={logout}>
-            <T size={13}>{session.identity.toUpperCase()}</T>
+            <T size={13}>
+              {small && session.sid
+                ? ""
+                : (session.name || session.identity).slice(0, 12).toUpperCase()}
+            </T>
             <LogOut color={muted} size={15} />
           </Button>
         </>

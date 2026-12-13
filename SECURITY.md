@@ -1,5 +1,10 @@
 # VoltStop security review
 
+## Local Phase 11.1 account boundary
+
+Read [account controls and deployment constraints](docs/architecture/PHASE_11_AUTH.md) before enabling users. Set APP_ENV=production and DEMO_ENABLED=false outside the demo. Do not expose a development stack, untrusted sibling ports or Core. No email recovery or verification service is installed. Use independently verified identities for staff bootstrap and role assignment. Require TLS and protect session cookies, CSRF headers and native refresh credentials from proxy logs. [Local scan results](docs/presentation/PHASE_11_EVIDENCE.md) retain the blocking Trivy gate. Historical results below remain tied to their original revisions.
+
+
 ## Scope and use
 
 This is a seeded hackathon demo. Use a trusted development network. The demo identity selector issues four-hour driver and operator tokens without identity proof. Anyone who can reach the BFF can request a demo identity. Never expose these services to an untrusted network, real vehicles, payments or genuine customer data. Production requires identity federation, independent operator provisioning, TLS, service identities, network policies, protected secrets and authenticated data services.

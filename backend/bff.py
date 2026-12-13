@@ -1,4 +1,5 @@
 import os
+import session_edge
 import json
 import asyncio
 import observability as obs
@@ -49,9 +50,11 @@ async def limited(host: str, group: str, maximum: int) -> bool:
 async def protect(request: Request, call_next):
     path = request.url.path
     group, maximum = {
+        prefix + "/auth/login": ("password", 15),
+        prefix + "/auth/register": ("registration", 12),
         prefix + "/demo/sessions": ("login", 60),
         prefix + "/assistant/messages": ("assistant", 20),
-    }.get(path, ("api", 600))
+    }.get(path.rstrip("/"), ("api", 600))
     try:
         if int(request.headers.get("content-length", "0")) > 32768:
             response = JSONResponse({"detail": "too_large"}, 413)
@@ -64,7 +67,7 @@ async def protect(request: Request, call_next):
         elif request.method == "POST" and request.headers.get("content-length") is None:
             response = JSONResponse({"detail": "length_required"}, 411)
         else:
-            response = await call_next(request)
+            response = session_edge.guard(request) or await call_next(request)
     except redis.RedisError:
         response = JSONResponse({"detail": "temporarily_unavailable"}, 503)
     except Exception as exc:
@@ -104,6 +107,9 @@ def call(req: Request, payload=None, path=None):
         return JSONResponse(result.json(), status_code=result.status_code)
     except (httpx.HTTPError, ValueError):
         raise HTTPException(503, "core_unavailable")
+
+
+session_edge.install(app, client, prefix, call)
 
 
 @app.get("/health/ready")
@@ -198,7 +204,7 @@ def change(
 @app.websocket(prefix + "/events")
 async def events(ws: WebSocket):
     """Send public availability hints only, never another driver's booking ID."""
-    if ws.headers.get("origin") not in (None, *origins):
+    if ws.headers.get("origin") not in (None, *origins, *session_edge.origins):
         await ws.close(code=1008)
         return
     await ws.accept()
@@ -208,6 +214,12 @@ async def events(ws: WebSocket):
             await ws.close(code=1008)
             return
         token = await asyncio.wait_for(ws.receive_text(), timeout=5)
+        if (
+            token.startswith("cookie:")
+            and token[7:] == ws.cookies.get("__Host-volt-sid")
+            and ws.headers.get("origin") in session_edge.origins
+        ):
+            token = ws.cookies.get(session_edge.ACCESS, "")
         if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
             await ws.close(code=1008)
             return
@@ -229,7 +241,11 @@ async def events(ws: WebSocket):
             refresh = monotonic() + 60
             while True:
                 msg = await channel.get_message(timeout=10)
-                if monotonic() >= refresh:
+                if monotonic() >= refresh or (
+                    msg
+                    and msg["type"] == "message"
+                    and response.json()["user"] not in ("asha", "ravi", "ops")
+                ):
                     async with httpx.AsyncClient() as auth:
                         response = await auth.send(response.request)
                     if response.status_code != 200:
@@ -246,7 +262,10 @@ async def events(ws: WebSocket):
                 elif msg["type"] == "message":
                     event = json.loads(msg["data"])
                     if "driver" in event:
-                        if response.json()["user"] in (event["driver"], "ops"):
+                        if response.json()["user"] == event["driver"] or (
+                            response.json()["user"] == "ops"
+                            and event["driver"] in ("asha", "ravi")
+                        ):
                             await ws.send_json(
                                 {
                                     "type": "visit.changed",

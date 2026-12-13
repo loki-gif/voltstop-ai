@@ -1,3 +1,5 @@
+from typing import cast
+import accounts
 import os
 import json
 import redis
@@ -117,19 +119,19 @@ def digest(value: str):
 
 
 def actor(authorization: str = Header(""), db=Depends(connection)):
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(401, "login_required")
-    row = db.execute(
-        "SELECT driver FROM tokens WHERE token_hash=%s AND expires>now()",
-        (digest(authorization[7:]),),
-    ).fetchone()
-    if not row:
-        raise HTTPException(401, "session_expired")
-    return row["driver"]
+    p = accounts.resolve(db, authorization)
+    if p["role"] != "driver" and p["user"] != "ops":
+        raise HTTPException(403, "driver_only")
+    return p["user"]
+
+
+accounts.install(api, connection)
 
 
 @api.post("/demo/sessions")
 def login(data: Login, db=Depends(connection)):
+    if not accounts.demo():
+        raise HTTPException(403, "demo_disabled")
     token = secrets.token_urlsafe(32)
     db.execute(
         "INSERT INTO tokens VALUES (%s,%s,now()+interval '4 hours')",
@@ -144,13 +146,15 @@ def identity(user=Depends(actor)):
 
 
 @api.get("/operations/incidents")
-def incidents(user=Depends(actor)):
-    if user != "ops":
+def incidents(authorization: str = Header(""), db=Depends(connection)):
+    p = accounts.resolve(db, authorization)
+    if p["user"] != "ops" and p["role"] != "administrator":
         raise HTTPException(403, "operator_only")
     return {
         "dashboard": os.getenv("GRAFANA_URL", "http://127.0.0.1:3000/d/volt-overview"),
         "incidents": [
-            json.loads(row) for row in incident_store.lrange("monitor:incidents", 0, 9)
+            json.loads(row)
+            for row in cast(list, incident_store.lrange("monitor:incidents", 0, 9))
         ],
     }
 

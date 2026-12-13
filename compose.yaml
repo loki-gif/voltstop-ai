@@ -29,6 +29,8 @@ services:
     environment:
       <<: *base
       SIMULATION_SPEED: ${SIMULATION_SPEED:-36}
+      APP_ENV: ${APP_ENV:-development}
+      DEMO_ENABLED: ${DEMO_ENABLED:-true}
       OBS_SERVICE: core
       GRAFANA_URL: ${GRAFANA_URL:-http://127.0.0.1:3000/d/volt-overview}
     command: uvicorn core:app --host 0.0.0.0 --no-access-log
@@ -37,6 +39,7 @@ services:
   bff:
     <<: [*python, *api]
     environment:
+      AUTH_ORIGINS: ${AUTH_ORIGINS:-http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:5175,http://127.0.0.1:5176}
       OBS_SERVICE: bff
       AI_PROVIDER: ${AI_PROVIDER:-groq}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.groq.com/openai/v1}
